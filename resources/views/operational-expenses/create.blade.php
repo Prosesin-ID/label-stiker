@@ -123,10 +123,70 @@
         font: inherit;
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | INPUT RUPIAH - FITUR BARU
+    |--------------------------------------------------------------------------
+    |
+    | Pengguna melihat format Indonesia, contoh:
+    | Rp 300.000
+    |
+    | Nilai yang dikirim ke Laravel tetap:
+    | 300000.00
+    |
+    */
+
+    .bio-money-input {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        width: 100%;
+        border: 1px solid #d1d5db;
+        border-radius: 8px;
+        background: #fff;
+        overflow: hidden;
+    }
+
+    .bio-money-input:focus-within {
+        border-color: #eab308;
+        box-shadow: 0 0 0 3px rgba(234, 179, 8, .14);
+    }
+
+    .bio-money-prefix {
+        padding: 10px 9px;
+        color: #475569;
+        background: #f8fafc;
+        font-size: 13px;
+        font-weight: 700;
+        border-right: 1px solid #e5e7eb;
+        white-space: nowrap;
+    }
+
+    .bio-items-table .bio-expense-amount-display {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        border-radius: 0;
+        padding: 10px 8px;
+        text-align: right;
+        outline: none;
+        box-shadow: none;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .bio-money-help {
+        display: block;
+        margin-top: 5px;
+        font-size: 11px;
+        line-height: 1.45;
+        color: #64748b;
+    }
+
     .bio-line-total {
         text-align: right;
         font-weight: 700;
         white-space: nowrap;
+        font-variant-numeric: tabular-nums;
     }
 
     .bio-remove-row {
@@ -172,6 +232,18 @@
     .bio-form-note {
         font-size: 12px;
         color: #6b7280;
+        line-height: 1.6;
+    }
+
+    .bio-form-warning {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border: 1px solid #fde68a;
+        border-radius: 9px;
+        background: #fffbeb;
+        color: #854d0e;
+        font-size: 12px;
+        line-height: 1.6;
     }
 
     @media(max-width: 850px) {
@@ -196,6 +268,12 @@
 </style>
 
 @php
+    /*
+    |--------------------------------------------------------------------------
+    | DATA AWAL DAN PEMULIHAN FORM
+    |--------------------------------------------------------------------------
+    */
+
     $initialExpenseItems = old('items') ?: [[
         'operational_item_id' => '',
         'item_name' => '',
@@ -206,6 +284,7 @@
 
 <div class="bio-form-page">
 
+    {{-- NAVIGASI MODUL --}}
     <div class="bio-form-tabs">
 
         <a
@@ -231,10 +310,16 @@
 
     </div>
 
+    {{-- PESAN VALIDASI --}}
     @if($errors->any())
         <div
-            style="padding:16px;border:1px solid #fca5a5;
-            border-radius:10px;background:#fef2f2;color:#991b1b;"
+            style="
+                padding:16px;
+                border:1px solid #fca5a5;
+                border-radius:10px;
+                background:#fef2f2;
+                color:#991b1b;
+            "
         >
             <strong>Periksa data berikut:</strong>
 
@@ -254,15 +339,19 @@
     >
         @csrf
 
-        {{-- HEADER --}}
+        {{-- HEADER DOKUMEN --}}
         <section class="panel bio-form-section">
 
-            <p class="eyebrow">PT WAF INTERNASIONAL INDONESIA</p>
+            <p class="eyebrow">
+                PT WAF INTERNASIONAL INDONESIA
+            </p>
+
             <h3>Dokumen Biaya Oprsional</h3>
 
             <div class="bio-form-grid">
 
                 <div class="bio-form-field">
+
                     <label>Doc No</label>
 
                     <input
@@ -270,9 +359,11 @@
                         value="Otomatis setelah disimpan (BIO)"
                         disabled
                     >
+
                 </div>
 
                 <div class="bio-form-field">
+
                     <label for="bio_date">Date *</label>
 
                     <input
@@ -282,9 +373,11 @@
                         value="{{ old('document_date', now()->toDateString()) }}"
                         required
                     >
+
                 </div>
 
                 <div class="bio-form-field">
+
                     <label for="bio_recipient">TO *</label>
 
                     <input
@@ -295,13 +388,14 @@
                         value="{{ old('recipient_name', 'PT.WAF INTERNASIONAL INDONESIA') }}"
                         required
                     >
+
                 </div>
 
             </div>
 
         </section>
 
-        {{-- MASTER --}}
+        {{-- INFORMASI MASTER --}}
         <section class="panel bio-form-section">
 
             <h3>Informasi Biaya Operasional</h3>
@@ -309,54 +403,93 @@
             <div class="bio-form-grid">
 
                 <div class="bio-form-field">
-                    <label for="bio_need">Kebutuhan *</label>
 
-                    <select id="bio_need" name="need_id" required>
-                        <option value="">-- Pilih Kebutuhan --</option>
+                    <label for="bio_need">
+                        Kebutuhan *
+                    </label>
+
+                    <select
+                        id="bio_need"
+                        name="need_id"
+                        required
+                    >
+                        <option value="">
+                            -- Pilih Kebutuhan --
+                        </option>
 
                         @foreach($needs as $need)
                             <option
                                 value="{{ $need->id }}"
-                                @selected((string)old('need_id') === (string)$need->id)
+                                @selected(
+                                    (string)old('need_id')
+                                    === (string)$need->id
+                                )
                             >
                                 {{ $need->name }}
                             </option>
                         @endforeach
                     </select>
+
                 </div>
 
                 <div class="bio-form-field">
-                    <label for="bio_category">Katagori *</label>
 
-                    <select id="bio_category" name="category_id" required>
-                        <option value="">-- Pilih Katagori --</option>
+                    <label for="bio_category">
+                        Katagori *
+                    </label>
+
+                    <select
+                        id="bio_category"
+                        name="category_id"
+                        required
+                    >
+                        <option value="">
+                            -- Pilih Katagori --
+                        </option>
 
                         @foreach($categories as $category)
                             <option
                                 value="{{ $category->id }}"
-                                @selected((string)old('category_id') === (string)$category->id)
+                                @selected(
+                                    (string)old('category_id')
+                                    === (string)$category->id
+                                )
                             >
                                 {{ $category->name }}
                             </option>
                         @endforeach
                     </select>
+
                 </div>
 
                 <div class="bio-form-field">
-                    <label for="bio_location">Lokasi *</label>
 
-                    <select id="bio_location" name="location_id" required>
-                        <option value="">-- Pilih Lokasi --</option>
+                    <label for="bio_location">
+                        Lokasi *
+                    </label>
+
+                    <select
+                        id="bio_location"
+                        name="location_id"
+                        required
+                    >
+                        <option value="">
+                            -- Pilih Lokasi --
+                        </option>
 
                         @foreach($locations as $location)
                             <option
                                 value="{{ $location->id }}"
-                                @selected((string)old('location_id') === (string)$location->id)
+                                @selected(
+                                    (string)old('location_id')
+                                    === (string)$location->id
+                                )
                             >
                                 {{ $location->code }} - {{ $location->name }}
                             </option>
                         @endforeach
                     </select>
+
                 </div>
 
             </div>
@@ -369,7 +502,8 @@
             <h3>Detail Biaya Oprsional</h3>
 
             <p class="bio-form-note">
-                Pilih item dari master atau isi nama item secara manual.
+                Pilih item dari master atau isi nama item secara
+                manual. Masukkan nominal dalam rupiah.
                 Total biaya dihitung otomatis.
             </p>
 
@@ -379,13 +513,33 @@
 
                     <thead>
                         <tr>
-                            <th style="width:55px;">ITEM</th>
-                            <th style="min-width:180px;">PILIH MASTER</th>
-                            <th style="min-width:200px;">ITEM NAME</th>
-                            <th style="width:145px;">BIAYA RP.</th>
-                            <th style="width:145px;">TOTAL RP.</th>
-                            <th style="min-width:160px;">REMARK</th>
-                            <th style="width:65px;">AKSI</th>
+                            <th style="width:55px;">
+                                ITEM
+                            </th>
+
+                            <th style="min-width:180px;">
+                                PILIH MASTER
+                            </th>
+
+                            <th style="min-width:200px;">
+                                ITEM NAME
+                            </th>
+
+                            <th style="min-width:165px;">
+                                BIAYA RP.
+                            </th>
+
+                            <th style="min-width:145px;">
+                                TOTAL RP.
+                            </th>
+
+                            <th style="min-width:160px;">
+                                REMARK
+                            </th>
+
+                            <th style="width:65px;">
+                                AKSI
+                            </th>
                         </tr>
                     </thead>
 
@@ -403,6 +557,17 @@
                 + Tambah Baris Biaya
             </button>
 
+            {{-- INFORMASI INPUT RUPIAH --}}
+            <div class="bio-form-warning">
+                <strong>Petunjuk nominal:</strong>
+                Ketik 300000 untuk Rp300.000 atau
+                300.000,50 untuk Rp300.000,50.
+                Titik digunakan sebagai pemisah ribuan
+                dan koma sebagai pemisah desimal.
+                Periksa Grand Total sebelum menyimpan.
+            </div>
+
+            {{-- RINGKASAN --}}
             <div class="bio-form-summary">
 
                 <div class="bio-summary-row">
@@ -419,7 +584,7 @@
 
         </section>
 
-        {{-- KETERANGAN DAN PERSETUJUAN --}}
+        {{-- DESCRIPTION DAN PERSETUJUAN --}}
         <section class="panel bio-form-section">
 
             <h3>Description & Persetujuan</h3>
@@ -427,7 +592,10 @@
             <div class="bio-form-grid">
 
                 <div class="bio-form-field bio-form-full">
-                    <label for="bio_description">Description</label>
+
+                    <label for="bio_description">
+                        Description
+                    </label>
 
                     <textarea
                         id="bio_description"
@@ -436,10 +604,14 @@
                         rows="3"
                         placeholder="Keterangan biaya operasional"
                     >{{ old('description') }}</textarea>
+
                 </div>
 
                 <div class="bio-form-field">
-                    <label for="bio_approved">Approved By</label>
+
+                    <label for="bio_approved">
+                        Approved By
+                    </label>
 
                     <input
                         id="bio_approved"
@@ -448,10 +620,14 @@
                         maxlength="150"
                         value="{{ old('approved_by') }}"
                     >
+
                 </div>
 
                 <div class="bio-form-field">
-                    <label for="bio_prepared">Prepared By</label>
+
+                    <label for="bio_prepared">
+                        Prepared By
+                    </label>
 
                     <input
                         id="bio_prepared"
@@ -460,10 +636,14 @@
                         maxlength="150"
                         value="{{ old('prepared_by') }}"
                     >
+
                 </div>
 
                 <div class="bio-form-field">
-                    <label for="bio_received">Received By</label>
+
+                    <label for="bio_received">
+                        Received By
+                    </label>
 
                     <input
                         id="bio_received"
@@ -472,12 +652,14 @@
                         maxlength="150"
                         value="{{ old('received_by') }}"
                     >
+
                 </div>
 
             </div>
 
         </section>
 
+        {{-- AKSI FORM --}}
         <div class="bio-form-actions">
 
             <a
@@ -506,14 +688,20 @@
 
     <tr class="bio-item-row">
 
-        <td class="bio-line-number">1</td>
+        <td class="bio-line-number">
+            1
+        </td>
 
+        {{-- PILIH MASTER ITEM --}}
         <td>
+
             <select
                 data-field="operational_item_id"
                 class="bio-master-select"
             >
-                <option value="">-- Manual / Pilih Item --</option>
+                <option value="">
+                    -- Manual / Pilih Item --
+                </option>
 
                 @foreach($items as $item)
                     <option
@@ -523,10 +711,14 @@
                         {{ $item->name }}
                     </option>
                 @endforeach
+
             </select>
+
         </td>
 
+        {{-- NAMA ITEM --}}
         <td>
+
             <input
                 type="text"
                 data-field="item_name"
@@ -535,26 +727,59 @@
                 placeholder="Nama item biaya"
                 required
             >
+
         </td>
 
+        {{-- INPUT NOMINAL RUPIAH --}}
         <td>
+
+            <div class="bio-money-input">
+
+                <span class="bio-money-prefix">
+                    Rp
+                </span>
+
+                <input
+                    type="text"
+                    class="bio-expense-amount-display"
+                    inputmode="decimal"
+                    autocomplete="off"
+                    placeholder="300.000"
+                    value="0"
+                    required
+                    aria-label="Nominal biaya dalam rupiah"
+                >
+
+            </div>
+
+            {{--
+            | Nilai asli yang dikirim ke controller.
+            | Contoh:
+            | Tampilan : 300.000
+            | Terkirim : 300000.00
+            --}}
+
             <input
-                type="number"
+                type="hidden"
                 data-field="expense_amount"
                 class="bio-expense-amount"
-                min="0"
-                max="99999999999999999"
-                step="0.01"
-                value="0"
-                required
+                value="0.00"
             >
+
+            <small class="bio-money-help">
+                Contoh: 300.000
+            </small>
+
         </td>
 
+        {{-- TOTAL OTOMATIS --}}
         <td class="bio-line-total">
             Rp 0
         </td>
 
+        {{-- KETERANGAN --}}
         <td>
+
             <input
                 type="text"
                 data-field="remark"
@@ -562,9 +787,12 @@
                 maxlength="2000"
                 placeholder="Keterangan"
             >
+
         </td>
 
+        {{-- HAPUS BARIS --}}
         <td>
+
             <button
                 type="button"
                 class="bio-remove-row"
@@ -572,6 +800,7 @@
             >
                 &times;
             </button>
+
         </td>
 
     </tr>
@@ -586,90 +815,386 @@ document.addEventListener('DOMContentLoaded', function () {
     const addButton = document.getElementById('bioAddItem');
     const form = document.getElementById('bioExpenseForm');
 
-    const itemCountElement = document.getElementById('bioTotalItems');
-    const grandTotalElement = document.getElementById('bioGrandTotal');
+    const itemCountElement =
+        document.getElementById('bioTotalItems');
+
+    const grandTotalElement =
+        document.getElementById('bioGrandTotal');
 
     const initialItems =
         {{ \Illuminate\Support\Js::from($initialExpenseItems) }};
 
-    const rupiah = new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-    });
+    /*
+    |--------------------------------------------------------------------------
+    | FORMAT RUPIAH
+    |--------------------------------------------------------------------------
+    |
+    | Menggunakan angka sen dalam BigInt agar kalkulasi
+    | tidak bergantung pada pembulatan floating point.
+    |
+    | Contoh input:
+    | 300000      => 300000.00
+    | 300.000     => 300000.00
+    | 300.000,50  => 300000.50
+    | 0,03        => 0.03
+    |
+    | Nilai decimal database tetap menggunakan titik.
+    |--------------------------------------------------------------------------
+    */
+
+    const MAX_AMOUNT_CENTS =
+        99999999999999999n * 100n;
+
+    function parseMoneyInput(rawValue) {
+
+        const text = String(rawValue ?? '')
+            .trim()
+            .replace(/^rp\s*/i, '')
+            .replace(/\s+/g, '');
+
+        if (text === '') {
+            return null;
+        }
+
+        if (/[^0-9.,]/.test(text)) {
+            return null;
+        }
+
+        let integerPart = '';
+        let decimalPart = '';
+
+        /*
+        | Input dengan koma sebagai desimal.
+        */
+
+        if (text.includes(',')) {
+
+            const sections = text.split(',');
+
+            if (sections.length !== 2) {
+                return null;
+            }
+
+            const integerText = sections[0];
+            decimalPart = sections[1];
+
+            if (!/^\d{1,2}$/.test(decimalPart)) {
+                return null;
+            }
+
+            const plainInteger = /^\d+$/.test(integerText);
+
+            const groupedInteger =
+                /^\d{1,3}(\.\d{3})+$/.test(integerText);
+
+            if (!plainInteger && !groupedInteger) {
+                return null;
+            }
+
+            integerPart = integerText.replace(/\./g, '');
+
+        } else if (text.includes('.')) {
+
+            /*
+            | Titik sebagai pemisah ribuan:
+            | 300.000
+            | 1.250.000
+            */
+
+            if (/^\d{1,3}(\.\d{3})+$/.test(text)) {
+
+                integerPart = text.replace(/\./g, '');
+
+            /*
+            | Format angka desimal dari database:
+            | 300000.00
+            | 0.03
+            */
+
+            } else if (/^\d+\.\d{1,2}$/.test(text)) {
+
+                const sections = text.split('.');
+
+                integerPart = sections[0];
+                decimalPart = sections[1];
+
+            } else {
+                return null;
+            }
+
+        } else {
+
+            if (!/^\d+$/.test(text)) {
+                return null;
+            }
+
+            integerPart = text;
+        }
+
+        try {
+
+            const wholeAmount = BigInt(integerPart);
+
+            const fractionText =
+                decimalPart.padEnd(2, '0') || '00';
+
+            const fractionAmount = BigInt(fractionText);
+
+            const cents =
+                wholeAmount * 100n + fractionAmount;
+
+            if (
+                cents < 0n ||
+                cents > MAX_AMOUNT_CENTS
+            ) {
+                return null;
+            }
+
+            return cents;
+
+        } catch (error) {
+            return null;
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | UBAH CENTS KE NILAI DATABASE
+    |--------------------------------------------------------------------------
+    */
+
+    function moneyToDatabase(cents) {
+
+        const whole = cents / 100n;
+        const fraction = cents % 100n;
+
+        return (
+            whole.toString() +
+            '.' +
+            fraction.toString().padStart(2, '0')
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORMAT ANGKA RUPIAH
+    |--------------------------------------------------------------------------
+    */
+
+    function groupThousands(value) {
+
+        return value.toString().replace(
+            /\B(?=(\d{3})+(?!\d))/g,
+            '.'
+        );
+    }
+
+    function formatRupiah(cents) {
+
+        const whole = cents / 100n;
+        const fraction = cents % 100n;
+
+        let result = 'Rp ' + groupThousands(whole);
+
+        if (fraction !== 0n) {
+            result += ',' +
+                fraction.toString().padStart(2, '0');
+        }
+
+        return result;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORMAT UNTUK KOLOM INPUT
+    |--------------------------------------------------------------------------
+    */
+
+    function formatEditableMoney(cents) {
+
+        const formatted = formatRupiah(cents);
+
+        return formatted.replace(/^Rp\s*/, '');
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | AMBIL SEMUA BARIS
+    |--------------------------------------------------------------------------
+    */
 
     function getRows() {
+
         return Array.from(
             body.querySelectorAll('.bio-item-row')
         );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | PERBARUI NOMOR DAN NAME INPUT
+    |--------------------------------------------------------------------------
+    |
+    | Struktur request tetap:
+    | items[0][item_name]
+    | items[0][expense_amount]
+    | items[0][remark]
+    |
+    */
+
     function updateNames() {
+
         getRows().forEach(function (row, index) {
 
-            row.querySelector('.bio-line-number').textContent =
-                index + 1;
+            row.querySelector(
+                '.bio-line-number'
+            ).textContent = index + 1;
 
-            row.querySelectorAll('[data-field]').forEach(function (field) {
+            row.querySelectorAll(
+                '[data-field]'
+            ).forEach(function (field) {
+
                 field.name =
-                    'items[' + index + '][' + field.dataset.field + ']';
+                    'items[' +
+                    index +
+                    '][' +
+                    field.dataset.field +
+                    ']';
+
             });
         });
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | HITUNG TOTAL
+    |--------------------------------------------------------------------------
+    */
+
     function calculateTotals() {
-        let grandTotalCents = 0;
+
+        let grandTotalCents = 0n;
 
         const rows = getRows();
 
         rows.forEach(function (row) {
-            const amountInput =
-                row.querySelector('.bio-expense-amount');
 
-            const amount = Number(amountInput.value);
+            const displayInput = row.querySelector(
+                '.bio-expense-amount-display'
+            );
 
-            const validAmount =
-                Number.isFinite(amount) && amount >= 0
-                    ? amount
-                    : 0;
+            const hiddenInput = row.querySelector(
+                '.bio-expense-amount'
+            );
 
-            const amountCents =
-                Math.round((validAmount + Number.EPSILON) * 100);
+            const totalCell = row.querySelector(
+                '.bio-line-total'
+            );
 
-            grandTotalCents += amountCents;
+            const cents = parseMoneyInput(
+                displayInput.value
+            );
 
-            row.querySelector('.bio-line-total').textContent =
-                rupiah.format(amountCents / 100);
+            if (cents === null) {
+
+                hiddenInput.value = '';
+
+                totalCell.textContent = 'Rp -';
+
+                return;
+            }
+
+            hiddenInput.value =
+                moneyToDatabase(cents);
+
+            totalCell.textContent =
+                formatRupiah(cents);
+
+            grandTotalCents += cents;
         });
 
-        itemCountElement.textContent = rows.length;
+        itemCountElement.textContent =
+            rows.length;
 
         grandTotalElement.textContent =
-            rupiah.format(grandTotalCents / 100);
+            formatRupiah(grandTotalCents);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | TAMBAH BARIS
+    |--------------------------------------------------------------------------
+    */
 
     function addRow(data = {}) {
 
         if (getRows().length >= 100) {
+
             alert('Maksimal 100 baris biaya.');
+
             return;
         }
 
-        const fragment = template.content.cloneNode(true);
-        const row = fragment.querySelector('.bio-item-row');
+        const fragment =
+            template.content.cloneNode(true);
 
-        row.querySelector('.bio-master-select').value =
+        const row = fragment.querySelector(
+            '.bio-item-row'
+        );
+
+        const masterSelect = row.querySelector(
+            '.bio-master-select'
+        );
+
+        const itemName = row.querySelector(
+            '.bio-item-name'
+        );
+
+        const displayAmount = row.querySelector(
+            '.bio-expense-amount-display'
+        );
+
+        const hiddenAmount = row.querySelector(
+            '.bio-expense-amount'
+        );
+
+        const remark = row.querySelector(
+            '.bio-item-remark'
+        );
+
+        masterSelect.value =
             data.operational_item_id ?? '';
 
-        row.querySelector('.bio-item-name').value =
+        itemName.value =
             data.item_name ?? '';
 
-        row.querySelector('.bio-expense-amount').value =
-            data.expense_amount ?? 0;
-
-        row.querySelector('.bio-item-remark').value =
+        remark.value =
             data.remark ?? '';
+
+        /*
+        | Data lama dari validasi Laravel memakai titik desimal.
+        | Data tersebut dikonversi ke tampilan rupiah.
+        */
+
+        const initialCents = parseMoneyInput(
+            data.expense_amount ?? '0'
+        );
+
+        if (initialCents !== null) {
+
+            displayAmount.value =
+                formatEditableMoney(initialCents);
+
+            hiddenAmount.value =
+                moneyToDatabase(initialCents);
+
+        } else {
+
+            displayAmount.value =
+                data.expense_amount ?? '';
+
+            hiddenAmount.value = '';
+        }
 
         body.appendChild(fragment);
 
@@ -677,83 +1202,261 @@ document.addEventListener('DOMContentLoaded', function () {
         calculateTotals();
     }
 
-    addButton.addEventListener('click', function () {
-        addRow();
-    });
+    /*
+    |--------------------------------------------------------------------------
+    | TOMBOL TAMBAH ITEM
+    |--------------------------------------------------------------------------
+    */
 
-    body.addEventListener('change', function (event) {
+    addButton.addEventListener(
+        'click',
+        function () {
 
-        if (event.target.classList.contains('bio-master-select')) {
-
-            const row = event.target.closest('.bio-item-row');
-            const option = event.target.selectedOptions[0];
-
-            const itemName = row.querySelector('.bio-item-name');
-
-            if (option && option.value !== '') {
-                itemName.value = option.dataset.name || '';
-            }
+            addRow();
         }
+    );
 
-        calculateTotals();
-    });
+    /*
+    |--------------------------------------------------------------------------
+    | PERUBAHAN PILIHAN MASTER
+    |--------------------------------------------------------------------------
+    */
 
-    body.addEventListener('input', function (event) {
-
-        if (event.target.classList.contains('bio-expense-amount')) {
-            calculateTotals();
-        }
-
-        if (event.target.classList.contains('bio-item-name')) {
-
-            const row = event.target.closest('.bio-item-row');
-
-            const master = row.querySelector('.bio-master-select');
-
-            const selectedOption = master.selectedOptions[0];
+    body.addEventListener(
+        'change',
+        function (event) {
 
             if (
-                selectedOption &&
-                selectedOption.value !== '' &&
-                event.target.value !== (selectedOption.dataset.name || '')
+                event.target.classList.contains(
+                    'bio-master-select'
+                )
             ) {
-                master.value = '';
+
+                const row = event.target.closest(
+                    '.bio-item-row'
+                );
+
+                const option =
+                    event.target.selectedOptions[0];
+
+                const itemName = row.querySelector(
+                    '.bio-item-name'
+                );
+
+                if (
+                    option &&
+                    option.value !== ''
+                ) {
+
+                    itemName.value =
+                        option.dataset.name || '';
+                }
+            }
+
+            calculateTotals();
+        }
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | INPUT NILAI RUPIAH
+    |--------------------------------------------------------------------------
+    |
+    | Saat pengguna mengetik, Total langsung dihitung.
+    |
+    */
+
+    body.addEventListener(
+        'input',
+        function (event) {
+
+            if (
+                event.target.classList.contains(
+                    'bio-expense-amount-display'
+                )
+            ) {
+
+                event.target.setCustomValidity('');
+
+                calculateTotals();
+            }
+
+            if (
+                event.target.classList.contains(
+                    'bio-item-name'
+                )
+            ) {
+
+                const row = event.target.closest(
+                    '.bio-item-row'
+                );
+
+                const master = row.querySelector(
+                    '.bio-master-select'
+                );
+
+                const selectedOption =
+                    master.selectedOptions[0];
+
+                if (
+                    selectedOption &&
+                    selectedOption.value !== '' &&
+                    event.target.value !==
+                        (selectedOption.dataset.name || '')
+                ) {
+
+                    master.value = '';
+                }
             }
         }
-    });
+    );
 
-    body.addEventListener('click', function (event) {
+    /*
+    |--------------------------------------------------------------------------
+    | FORMAT SETELAH SELESAI MENGETIK
+    |--------------------------------------------------------------------------
+    |
+    | Contoh:
+    | 300000 -> 300.000
+    |
+    */
 
-        const button = event.target.closest('.bio-remove-row');
+    body.addEventListener(
+        'focusout',
+        function (event) {
 
-        if (!button) {
-            return;
+            if (
+                !event.target.classList.contains(
+                    'bio-expense-amount-display'
+                )
+            ) {
+                return;
+            }
+
+            const cents = parseMoneyInput(
+                event.target.value
+            );
+
+            if (cents !== null) {
+
+                event.target.value =
+                    formatEditableMoney(cents);
+            }
+
+            calculateTotals();
         }
+    );
 
-        if (getRows().length <= 1) {
-            alert('Minimal harus ada satu baris biaya.');
-            return;
+    /*
+    |--------------------------------------------------------------------------
+    | HAPUS BARIS BIAYA
+    |--------------------------------------------------------------------------
+    */
+
+    body.addEventListener(
+        'click',
+        function (event) {
+
+            const button = event.target.closest(
+                '.bio-remove-row'
+            );
+
+            if (!button) {
+                return;
+            }
+
+            if (getRows().length <= 1) {
+
+                alert(
+                    'Minimal harus ada satu baris biaya.'
+                );
+
+                return;
+            }
+
+            button.closest(
+                '.bio-item-row'
+            ).remove();
+
+            updateNames();
+            calculateTotals();
         }
+    );
 
-        button.closest('.bio-item-row').remove();
+    /*
+    |--------------------------------------------------------------------------
+    | VALIDASI SAAT SUBMIT
+    |--------------------------------------------------------------------------
+    |
+    | Pastikan setiap nilai sudah menjadi angka
+    | dalam format yang sesuai dengan controller.
+    |
+    */
 
-        updateNames();
-        calculateTotals();
-    });
+    form.addEventListener(
+        'submit',
+        function (event) {
 
-    form.addEventListener('submit', function () {
-        updateNames();
-    });
+            updateNames();
+            calculateTotals();
+
+            const rows = getRows();
+
+            for (const row of rows) {
+
+                const display = row.querySelector(
+                    '.bio-expense-amount-display'
+                );
+
+                const hidden = row.querySelector(
+                    '.bio-expense-amount'
+                );
+
+                const cents = parseMoneyInput(
+                    display.value
+                );
+
+                if (cents === null) {
+
+                    event.preventDefault();
+
+                    display.setCustomValidity(
+                        'Masukkan nominal rupiah yang benar. ' +
+                        'Contoh: 300000 atau 300.000,50.'
+                    );
+
+                    display.reportValidity();
+                    display.focus();
+
+                    return;
+                }
+
+                display.setCustomValidity('');
+
+                hidden.value =
+                    moneyToDatabase(cents);
+            }
+        }
+    );
+
+    /*
+    |--------------------------------------------------------------------------
+    | PULIHKAN DATA AWAL
+    |--------------------------------------------------------------------------
+    */
 
     const restoredItems = Array.isArray(initialItems)
         ? initialItems
         : Object.values(initialItems || {});
 
     if (restoredItems.length > 0) {
+
         restoredItems.forEach(function (item) {
             addRow(item);
         });
+
     } else {
+
         addRow();
     }
 

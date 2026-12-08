@@ -10,7 +10,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class ProductController extends Controller
 {
@@ -173,33 +175,38 @@ class ProductController extends Controller
                 'dimensions:min_width=100,min_height=100,max_width=2000,max_height=2000',
             ],
 
+            /*
+            |--------------------------------------------------------------------------
+            | FOTO PRODUK
+            |--------------------------------------------------------------------------
+            |
+            | Foto produk berbeda dengan logo Label Barcode.
+            |
+            |--------------------------------------------------------------------------
+            */
+
+            'photo' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
+
+        ], [
+
+            'photo.image' =>
+                'Foto produk harus berupa gambar.',
+
+            'photo.mimes' =>
+                'Format foto produk harus JPG, JPEG, PNG, atau WEBP.',
+
+            'photo.max' =>
+                'Ukuran foto produk maksimal 2 MB.',
+
+            'photo.uploaded' =>
+                'Foto produk gagal diunggah.',
+
         ]);
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Logo
-        |--------------------------------------------------------------------------
-        */
-
-        unset(
-            $data['logo']
-        );
-
-        if (
-            $request->hasFile(
-                'logo'
-            )
-        ) {
-
-            $data['logo_path'] =
-                $request
-                    ->file('logo')
-                    ->store(
-                        'logos/products',
-                        'public'
-                    );
-        }
 
 
         /*
@@ -233,21 +240,132 @@ class ProductController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Buat Item
+        | Hapus File Upload dari Data Input
         |--------------------------------------------------------------------------
-        |
-        | Stock tidak dimasukkan secara manual di sini.
-        |
-        | Saldo stock dikelola melalui:
-        |
-        | - Stock Masuk
-        | - Stock Keluar
-        |
         */
 
-        Product::create(
-            $data
+        unset(
+            $data['logo'],
+            $data['photo']
         );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Simpan Logo dan Foto Produk
+        |--------------------------------------------------------------------------
+        */
+
+        $newLogoPath = null;
+
+        $newPhotoPath = null;
+
+        try {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Logo
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                $request->hasFile('logo')
+            ) {
+
+                $newLogoPath =
+                    $request
+                        ->file('logo')
+                        ->store(
+                            'logos/products',
+                            'public'
+                        );
+
+                if (!$newLogoPath) {
+
+                    throw ValidationException::withMessages([
+                        'logo' =>
+                            'Logo produk gagal disimpan.',
+                    ]);
+                }
+
+                $data['logo_path'] =
+                    $newLogoPath;
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Foto Produk
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                $request->hasFile('photo')
+            ) {
+
+                $newPhotoPath =
+                    $request
+                        ->file('photo')
+                        ->store(
+                            'photos/products',
+                            'public'
+                        );
+
+                if (!$newPhotoPath) {
+
+                    throw ValidationException::withMessages([
+                        'photo' =>
+                            'Foto produk gagal disimpan.',
+                    ]);
+                }
+
+                $data['photo_path'] =
+                    $newPhotoPath;
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Buat Item
+            |--------------------------------------------------------------------------
+            |
+            | Stock tidak dimasukkan secara manual di sini.
+            |
+            | Saldo stock dikelola melalui:
+            |
+            | - Stock Masuk
+            | - Stock Keluar
+            |
+            */
+
+            Product::create(
+                $data
+            );
+
+        } catch (Throwable $exception) {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Hapus File Baru Jika Penyimpanan Gagal
+            |--------------------------------------------------------------------------
+            */
+
+            if ($newLogoPath) {
+
+                Storage::disk('public')->delete(
+                    $newLogoPath
+                );
+            }
+
+            if ($newPhotoPath) {
+
+                Storage::disk('public')->delete(
+                    $newPhotoPath
+                );
+            }
+
+            throw $exception;
+        }
 
 
         return back()->with(
@@ -374,48 +492,34 @@ class ProductController extends Controller
                 'dimensions:min_width=100,min_height=100,max_width=2000,max_height=2000',
             ],
 
+            /*
+            |--------------------------------------------------------------------------
+            | FOTO PRODUK
+            |--------------------------------------------------------------------------
+            */
+
+            'photo' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:2048',
+            ],
+
+        ], [
+
+            'photo.image' =>
+                'Foto produk harus berupa gambar.',
+
+            'photo.mimes' =>
+                'Format foto produk harus JPG, JPEG, PNG, atau WEBP.',
+
+            'photo.max' =>
+                'Ukuran foto produk maksimal 2 MB.',
+
+            'photo.uploaded' =>
+                'Foto produk gagal diunggah.',
+
         ]);
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Logo
-        |--------------------------------------------------------------------------
-        */
-
-        unset(
-            $data['logo']
-        );
-
-        if (
-            $request->hasFile(
-                'logo'
-            )
-        ) {
-
-            $oldLogo =
-                $product->logo_path;
-
-            $data['logo_path'] =
-                $request
-                    ->file('logo')
-                    ->store(
-                        'logos/products',
-                        'public'
-                    );
-
-
-            if (
-                $oldLogo
-            ) {
-
-                Storage::disk(
-                    'public'
-                )->delete(
-                    $oldLogo
-                );
-            }
-        }
 
 
         /*
@@ -474,13 +578,189 @@ class ProductController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Update
+        | Hapus File Upload dari Data Input
         |--------------------------------------------------------------------------
         */
 
-        $product->update(
-            $data
+        unset(
+            $data['logo'],
+            $data['photo']
         );
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Simpan Lokasi File Lama
+        |--------------------------------------------------------------------------
+        |
+        | File lama dipertahankan jika pengguna tidak
+        | mengunggah file pengganti.
+        |
+        */
+
+        $oldLogo =
+            $product->logo_path;
+
+        $oldPhoto =
+            $product->photo_path;
+
+        $newLogoPath = null;
+
+        $newPhotoPath = null;
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Update Logo dan Foto Produk
+        |--------------------------------------------------------------------------
+        */
+
+        try {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Logo
+            |--------------------------------------------------------------------------
+            */
+
+            if (
+                $request->hasFile('logo')
+            ) {
+
+                $newLogoPath =
+                    $request
+                        ->file('logo')
+                        ->store(
+                            'logos/products',
+                            'public'
+                        );
+
+                if (!$newLogoPath) {
+
+                    throw ValidationException::withMessages([
+                        'logo' =>
+                            'Logo produk gagal disimpan.',
+                    ]);
+                }
+
+                $data['logo_path'] =
+                    $newLogoPath;
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Foto Produk
+            |--------------------------------------------------------------------------
+            |
+            | Apabila tidak ada foto baru, photo_path
+            | tidak akan diperbarui.
+            |
+            */
+
+            if (
+                $request->hasFile('photo')
+            ) {
+
+                $newPhotoPath =
+                    $request
+                        ->file('photo')
+                        ->store(
+                            'photos/products',
+                            'public'
+                        );
+
+                if (!$newPhotoPath) {
+
+                    throw ValidationException::withMessages([
+                        'photo' =>
+                            'Foto produk gagal disimpan.',
+                    ]);
+                }
+
+                $data['photo_path'] =
+                    $newPhotoPath;
+            }
+
+
+            /*
+            |--------------------------------------------------------------------------
+            | Update
+            |--------------------------------------------------------------------------
+            */
+
+            $product->update(
+                $data
+            );
+
+        } catch (Throwable $exception) {
+
+            /*
+            |--------------------------------------------------------------------------
+            | Hapus File Baru Jika Update Gagal
+            |--------------------------------------------------------------------------
+            |
+            | File lama tidak dihapus apabila perubahan
+            | data inventory gagal disimpan.
+            |
+            */
+
+            if ($newLogoPath) {
+
+                Storage::disk('public')->delete(
+                    $newLogoPath
+                );
+            }
+
+            if ($newPhotoPath) {
+
+                Storage::disk('public')->delete(
+                    $newPhotoPath
+                );
+            }
+
+            throw $exception;
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Hapus Logo Lama Setelah Update Berhasil
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $newLogoPath
+            && $oldLogo
+            && $oldLogo !== $newLogoPath
+        ) {
+
+            Storage::disk('public')->delete(
+                $oldLogo
+            );
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Hapus Foto Lama Setelah Update Berhasil
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $newPhotoPath
+            && $oldPhoto
+            && $oldPhoto !== $newPhotoPath
+            && str_starts_with(
+                $oldPhoto,
+                'photos/products/'
+            )
+        ) {
+
+            Storage::disk('public')->delete(
+                $oldPhoto
+            );
+        }
 
 
         return redirect()

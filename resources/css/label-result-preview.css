@@ -1,4 +1,10 @@
-/* Browser preview mirrors the same _label_pdf structure used by DomPDF. */
+
+/*
+ * Preview cetak Labelin: desain stiker putih.
+ * Selector dibatasi ke area label agar halaman lain tidak ikut berubah.
+ * Struktur data dan QR tetap berasal dari _label_pdf.blade.php.
+ */
+
 @font-face {
     font-family: "Anton";
     font-style: normal;
@@ -17,80 +23,96 @@
     width: 100mm;
     height: 100mm;
     padding: 0;
-    background: #ffc400;
+    margin: 0;
+    background: #fff;
+    color: #111;
+    font-family: "Anton", "Arial Narrow", Arial, sans-serif;
+    box-sizing: border-box;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-body {
-    width: 100mm;
-    margin: 0;
+    width: 95mm;
+    height: 95mm;
+    margin: 2.5mm auto 0;
+    padding: 6mm 4.5mm 4mm;
+    box-sizing: border-box;
+    border: .22mm solid #64727d;
+    border-radius: 8mm;
+    background: #fff;
+    overflow: hidden;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-panel {
-    width: 92mm;
-    height: 69mm;
-    padding: 5mm 4mm;
+    width: 85mm;
+    height: auto;
+    padding: 0;
+    margin: 0;
     overflow: visible;
-    background: #ffc400;
+    background: #fff;
     border-radius: 0;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-header,
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields {
-    border-collapse: separate;
-    border-spacing: 3mm 0;
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields,
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcodes {
+    width: 85mm;
+    border-collapse: collapse;
+    border-spacing: 0;
     table-layout: fixed;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-header {
-    width: 96mm;
-    height: 20mm;
-    margin-top: 2mm;
-    border-spacing: 5mm 0;
+    height: 22mm;
+    margin: 0;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-logo {
-    width: 27.5%;
     padding: 0;
-    background: #050505;
     border: 0;
+    background: #000;
+    color: #fff;
+    text-align: center;
+    vertical-align: middle;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-logo-image {
     display: block;
     width: auto;
-    height: 20.6mm;
-    max-width: 21.5mm;
-    max-height: 20.6mm;
-    margin: auto;
+    height: auto;
+    max-width: 20mm;
+    max-height: 20mm;
+    margin: 0 auto;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-description {
-    height: 14mm;
-    padding: 3mm 2.5mm;
-    background: #fff;
+    height: 22mm;
+    padding: 1mm 0 0 4mm;
     border: 0;
+    background: #fff;
+    color: #111;
     text-align: left;
     vertical-align: top;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-description-label {
     display: block;
-    margin-bottom: .5mm;
+    margin-bottom: 3.2mm;
     font-family: Helvetica, Arial, sans-serif;
-    font-size: 7.5pt;
+    font-size: 8pt;
     font-weight: 700;
-    line-height: 1;
+    line-height: 1.1;
     letter-spacing: .9pt;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-description strong {
     display: block;
     overflow: hidden;
+    color: #111;
     font-family: "Anton", sans-serif;
     font-size: 20pt;
     font-weight: 700;
     line-height: 1;
-    letter-spacing: .4pt;
+    letter-spacing: .1pt;
     white-space: nowrap;
     text-overflow: ellipsis;
 }
@@ -100,123 +122,131 @@
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields {
-    width: 94mm;
-    margin-top: 2mm;
+    border-top: .5mm dashed #222;
 }
 
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields td {
-    overflow: hidden;
-    text-align: center;
-    vertical-align: middle;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .field-titles td {
-    height: 4.8mm;
-    padding: 0 1mm 0 .5mm;
-    background: #ffc400;
-    color: #050505;
-    font-family: Helvetica, Arial, sans-serif;
-    font-size: 7.5pt;
-    font-weight: 700;
-    letter-spacing: .5pt;
-    text-align: right;
-    white-space: nowrap;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .field-values td {
-    height: 11.5mm;
-    padding: 1mm .5mm;
-    background: #fff;
-    border: 0;
-    color: #050505;
-    font-family: "Anton", sans-serif;
-    font-size: 18pt;
-    font-weight: 700;
-    line-height: 1.05;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcodes {
-    width: 93mm;
-    height: 24mm;
-    margin: 4mm 0 0;
-    position: relative;
-    top: 6mm;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    border-collapse: separate;
-    border-spacing: 3mm 0;
-    table-layout: fixed;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcodes td {
-    width: auto;
-    height: 24mm;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    text-align: center;
-    vertical-align: top;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .barcode-standard {
-    width: 100%;
-    height: 15mm;
-    margin: 0;
-    color: #050505;
-    font-family: Helvetica, Arial, sans-serif;
-    font-size: 10pt;
-    font-weight: 700;
-    line-height: 1.1;
-    letter-spacing: -.1pt;
-    text-align: left;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .barcode-standard span {
-    display: block;
-    width: 125%;
-    transform: scaleX(1);
-    transform-origin: left top;
-    white-space: nowrap;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcode-canvas {
-    width: auto;
-    height: 15mm;
-    overflow: visible;
-}
-
-:root .result-stage[data-label-layout] > .sticker-page.is-result-label .pdf-qr {
-    display: inline-block;
-    width: 25mm;
-    height: 25mm;
-    margin: -3.5mm -3.5mm 0 0;
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields-top {
+    margin-top: 2.5mm;
 }
 
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields-bottom {
     margin-top: 0;
 }
 
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-fields td {
+    overflow: hidden;
+    background: transparent;
+    border-right: 0;
+    text-align: left;
+    vertical-align: middle;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .field-titles td {
+    height: 5.5mm;
+    padding: 1.5mm .8mm 0;
+    background: transparent;
+    color: #111;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 700;
+    letter-spacing: .6pt;
+    text-align: left;
+    white-space: nowrap;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .field-values td {
+    height: 11.2mm;
+    padding: .2mm .8mm 1.5mm;
+    background: transparent;
+    color: #111;
+    border: 0;
+    font-family: "Anton", sans-serif;
+    font-size: 18pt;
+    font-weight: 700;
+    line-height: 1.05;
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .field-values td.value-po {
+    font-size: 18pt;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcodes {
+    height: auto;
+    margin-top: 0;
+    padding: 0;
+    position: static;
+    top: auto;
+    background: transparent;
+    border: 0;
+    border-top: .5mm dashed #222;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcodes td {
+    width: auto;
+    height: 20mm;
+    padding: 3mm .8mm 0;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    vertical-align: top;
+}
+
 :root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcodes td:last-child {
     text-align: right;
 }
 
-/* The Create page scales the exact same label markup instead of maintaining a second design. */
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .barcode-standard {
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    color: #111;
+    font-family: Helvetica, Arial, sans-serif;
+    font-size: 8pt;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -.2pt;
+    text-align: left;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .barcode-standard span {
+    display: block;
+    width: auto;
+    transform: none;
+    white-space: nowrap;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .sticker-barcode-canvas {
+    width: auto;
+    height: auto;
+    overflow: visible;
+}
+
+:root .result-stage[data-label-layout] > .sticker-page.is-result-label .pdf-qr {
+    display: inline-block;
+    width: 17mm;
+    height: 17mm;
+    margin: 0;
+}
+
+/* Pratinjau di halaman pembuatan label. */
+
 :root .builder-preview-content {
     padding: 0;
 }
 
 :root .preview-content .builder-result-stage {
     display: block;
+    position: relative;
     min-height: 270px;
     height: 270px;
     padding: 0;
     overflow: hidden;
     background: #f4f4ee;
     border-radius: 14px;
-    position: relative;
 }
 
 :root .preview-content .builder-label-scale {

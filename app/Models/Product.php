@@ -14,7 +14,7 @@ class Product extends Model
 
     protected $fillable = [
         'sku', 'name', 'description', 'customer_part_no', 'supplier_code',
-        'barcode_value', 'logo_path', 'uom', 'is_active',
+        'barcode_value', 'logo_path', 'photo_path', 'uom', 'is_active',
         'unit_id', 'item_type', 'track_inventory', 'cost_method',
         'standard_cost', 'selling_price', 'minimum_stock', 'product_category_id',
     ];

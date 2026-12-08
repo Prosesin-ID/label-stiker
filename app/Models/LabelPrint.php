@@ -11,10 +11,35 @@ class LabelPrint extends Model
     use HasFactory;
 
     protected $fillable = [
-        'uuid', 'product_id', 'created_by', 'purchase_order_no',
-        'delivery_note_no', 'customer_part_no', 'quantity', 'inventory_stock',
-        'uom', 'sender_address', 'recipient_address', 'barcode_value',
-        'logo_path', 'product_snapshot', 'printed_at',
+        'uuid',
+        'product_id',
+        'created_by',
+        'purchase_order_no',
+        'delivery_note_no',
+        'customer_part_no',
+        'quantity',
+        'inventory_stock',
+        'uom',
+        'sender_address',
+        'recipient_address',
+        'barcode_value',
+        'logo_path',
+        'product_snapshot',
+        'printed_at',
+
+        /*
+        |--------------------------------------------------------------------------
+        | PENGAMAN TRANSAKSI GANDA
+        |--------------------------------------------------------------------------
+        |
+        | Identitas unik setiap request pembuatan label.
+        | Digunakan untuk mencegah pencatatan transaksi
+        | dan perubahan saldo stok secara berulang.
+        |
+        |--------------------------------------------------------------------------
+        */
+
+        'idempotency_token',
     ];
 
     protected function casts(): array

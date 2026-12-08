@@ -1,14 +1,16 @@
-
 <?php
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConsignmentCustomerController;
+use App\Http\Controllers\ConsignmentContractController;
+use App\Http\Controllers\ConsignmentUsageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryOrderController;
 use App\Http\Controllers\ExpeditionController;
 use App\Http\Controllers\ForgotPasswordController;
 use App\Http\Controllers\LabelPrintController;
 use App\Http\Controllers\LabelSettingController;
+use App\Http\Controllers\MasterStockController;
 use App\Http\Controllers\OperationalExpenseController;
 use App\Http\Controllers\OperationalMasterController;
 use App\Http\Controllers\OperationalPurchaseController;
@@ -332,6 +334,40 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
+    | MASTER STOCK
+    |--------------------------------------------------------------------------
+    |
+    | Laporan total seluruh stok:
+    | - Stock Normal
+    | - Consignment WAF
+    | - Consignment Customer
+    |
+    | Tidak mengubah saldo persediaan.
+    |
+    */
+
+    Route::get(
+        '/master-stock',
+        [MasterStockController::class, 'index']
+    )
+        ->middleware('permission:inventory.manage')
+        ->name('master-stock.index');
+
+    /*
+    |--------------------------------------------------------------------------
+    | PENERBITAN NOMOR DOKUMEN MASTER STOCK
+    |--------------------------------------------------------------------------
+    */
+
+    Route::post(
+        '/master-stock/issue-number',
+        [MasterStockController::class, 'issueNumber']
+    )
+        ->middleware('permission:inventory.manage')
+        ->name('master-stock.issue-number');
+
+    /*
+    |--------------------------------------------------------------------------
     | STOCK MASUK
     |--------------------------------------------------------------------------
     */
@@ -557,7 +593,7 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | PEMBELIAN KEBUTUHAN OPRASIONAL (PMB)
+    | PEMBELIAN KEBUTUHAN OPERASIONAL (PMB)
     |--------------------------------------------------------------------------
     */
 
@@ -589,7 +625,7 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | BIAYA OPRSIONAL (BIO)
+    | BIAYA OPERASIONAL (BIO)
     |--------------------------------------------------------------------------
     */
 
@@ -657,15 +693,7 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | EDIT DATA PELANGGAN - FITUR BARU
-    |--------------------------------------------------------------------------
-    | Mengubah nama dan kode pelanggan melalui halaman Stock Consignment.
-    |
-    | Identitas pelanggan tetap menggunakan ID yang sama.
-    | Tidak menghapus pelanggan atau data stok consignment.
-    |
-    | Method updateCustomer akan ditambahkan ke:
-    | ConsignmentCustomerController.php
+    | EDIT DATA PELANGGAN
     |--------------------------------------------------------------------------
     */
 
@@ -678,19 +706,117 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | OUTSTANDING PARTS
+    | KONTRAK CONSIGNMENT
     |--------------------------------------------------------------------------
-    | Mencatat permintaan parts customer untuk:
-    | - NORMAL
-    | - CONSIGNMENT
     |
-    | Mendukung:
-    | - Daftar permintaan
-    | - Tambah permintaan
-    | - Detail permintaan
-    | - Supply parsial dan histori pemenuhan
+    | Fitur baru pencatatan kontrak kerja sama pelanggan.
     |
-    | Pencatatan tidak langsung mengubah stok.
+    | Tidak mengubah route Stock Consignment Customer,
+    | Stock In, Stock Out dan Return yang sudah tersedia.
+    |
+    */
+
+    Route::prefix('consignment-contracts')
+        ->name('consignment-contracts.')
+        ->middleware('permission:inventory.manage')
+        ->group(function () {
+
+            /*
+            | DAFTAR KONTRAK CONSIGNMENT
+            */
+
+            Route::get(
+                '/',
+                [ConsignmentContractController::class, 'index']
+            )->name('index');
+
+            /*
+            | FORM BUAT CONSIGNMENT
+            */
+
+            Route::get(
+                '/create',
+                [ConsignmentContractController::class, 'create']
+            )->name('create');
+
+            /*
+            | SIMPAN KONTRAK CONSIGNMENT
+            */
+
+            Route::post(
+                '/',
+                [ConsignmentContractController::class, 'store']
+            )->name('store');
+
+            /*
+            | DOWNLOAD DOKUMEN KONTRAK
+            */
+
+            Route::get(
+                '/{contract}/download',
+                [ConsignmentContractController::class, 'download']
+            )->name('download');
+
+            /*
+            |--------------------------------------------------------------------------
+            | PENGGUNAAN PARTS CONSIGNMENT
+            |--------------------------------------------------------------------------
+            |
+            | Pencatatan Berita Acara Pemakaian customer.
+            |
+            | Form dan penyimpanan penggunaan parts memerlukan
+            | izin inventory.manage dan inventory.stock_out.
+            |
+            | Download dokumen hanya memerlukan izin
+            | inventory.manage.
+            |
+            */
+
+            /*
+            | FORM PENGGUNAAN PARTS
+            */
+
+            Route::get(
+                '/{contract}/usages/create',
+                [ConsignmentUsageController::class, 'create']
+            )
+                ->middleware('permission:inventory.stock_out')
+                ->name('usages.create');
+
+            /*
+            | SIMPAN PENGGUNAAN PARTS DAN BERITA ACARA
+            */
+
+            Route::post(
+                '/{contract}/usages',
+                [ConsignmentUsageController::class, 'store']
+            )
+                ->middleware('permission:inventory.stock_out')
+                ->name('usages.store');
+
+            /*
+            | DOWNLOAD BERITA ACARA PEMAKAIAN
+            */
+
+            Route::get(
+                '/{contract}/usages/{usage}/download',
+                [ConsignmentUsageController::class, 'download']
+            )->name('usages.download');
+
+            /*
+            | DETAIL KONTRAK CONSIGNMENT
+            */
+
+            Route::get(
+                '/{contract}',
+                [ConsignmentContractController::class, 'show']
+            )->name('show');
+
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | OUTSTANDING PARTS
     |--------------------------------------------------------------------------
     */
 
@@ -727,8 +853,7 @@ Route::middleware([
             )->name('store');
 
             /*
-            | SIMPAN SUPPLY PARSIAL DAN HISTORI
-            | FITUR BARU
+            | SUPPLY PARSIAL DAN HISTORI
             */
 
             Route::post(
@@ -752,17 +877,6 @@ Route::middleware([
     /*
     |--------------------------------------------------------------------------
     | OUTSTANDING DELIVERY ORDER
-    |--------------------------------------------------------------------------
-    | Monitoring pengembalian dokumen Delivery Order asli.
-    |
-    | Mendukung:
-    | - Daftar seluruh Delivery Order
-    | - Filter status dokumen
-    | - Detail tracking DO
-    | - Update status dokumen asli
-    | - Histori perubahan status
-    |
-    | Status dokumen tidak mengubah status pengiriman atau stok.
     |--------------------------------------------------------------------------
     */
 
@@ -797,7 +911,6 @@ Route::middleware([
 
             /*
             | UPDATE PENERIMAAN DO ASLI
-            | BESERTA HISTORI PERUBAHAN
             */
 
             Route::post(

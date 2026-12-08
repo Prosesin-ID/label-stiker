@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Expedition;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -21,7 +23,9 @@ class ExpeditionController extends Controller
         $search = trim((string) $request->query('search', ''));
 
         $expeditions = Expedition::query()
+            ->withCount('deliveryOrders')
             ->when($search !== '', function ($query) use ($search) {
+
                 $query->where(
                     'company_name',
                     'like',
@@ -67,6 +71,8 @@ class ExpeditionController extends Controller
 
     public function edit(Expedition $expedition): View
     {
+        $expedition->loadCount('deliveryOrders');
+
         return view('expeditions.edit', [
             'expedition' => $expedition,
         ]);
@@ -76,12 +82,18 @@ class ExpeditionController extends Controller
     |--------------------------------------------------------------------------
     | UPDATE EKSPEDISI
     |--------------------------------------------------------------------------
+    |
+    | Perubahan nama, kategori, dan status perusahaan
+    | tidak mengubah snapshot pada Delivery Order lama.
+    |
+    |--------------------------------------------------------------------------
     */
 
     public function update(
         Request $request,
         Expedition $expedition
     ): RedirectResponse {
+
         $data = $this->validateExpedition($request);
 
         $expedition->update($data);
@@ -98,21 +110,106 @@ class ExpeditionController extends Controller
     |--------------------------------------------------------------------------
     | HAPUS EKSPEDISI
     |--------------------------------------------------------------------------
+    |
+    | Ekspedisi hanya dapat dihapus apabila belum
+    | digunakan pada dokumen Delivery Order.
+    |
+    | Ekspedisi yang memiliki histori pengiriman
+    | dapat dinonaktifkan melalui halaman edit.
+    |
+    |--------------------------------------------------------------------------
     */
 
     public function destroy(
         Expedition $expedition
     ): RedirectResponse {
-        /*
-        | Untuk tahap Master Ekspedisi ini,
-        | relasi Delivery Order belum dibuat.
-        |
-        | Nanti ketika ekspedisi terhubung ke DO,
-        | penghapusan perlu dilindungi agar histori
-        | pengiriman tidak ikut kehilangan referensi.
-        */
 
-        $expedition->delete();
+        $expeditionId = $expedition->getKey();
+
+        try {
+
+            DB::transaction(function () use ($expeditionId) {
+
+                /*
+                |--------------------------------------------------------------------------
+                | LOCK MASTER EKSPEDISI
+                |--------------------------------------------------------------------------
+                */
+
+                $lockedExpedition = Expedition::query()
+                    ->whereKey($expeditionId)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                /*
+                |--------------------------------------------------------------------------
+                | PERIKSA HISTORI DELIVERY ORDER
+                |--------------------------------------------------------------------------
+                */
+
+                $deliveryOrderCount =
+                    $lockedExpedition
+                        ->deliveryOrders()
+                        ->count();
+
+                if ($deliveryOrderCount > 0) {
+
+                    throw ValidationException::withMessages([
+                        'expedition' =>
+                            'Perusahaan ekspedisi '
+                            . $lockedExpedition->company_name
+                            . ' tidak dapat dihapus karena sudah digunakan pada '
+                            . $deliveryOrderCount
+                            . ' dokumen Delivery Order. '
+                            . 'Silakan nonaktifkan perusahaan melalui halaman edit.',
+                    ]);
+                }
+
+                /*
+                |--------------------------------------------------------------------------
+                | HAPUS JIKA BELUM MEMILIKI HISTORI
+                |--------------------------------------------------------------------------
+                */
+
+                $lockedExpedition->delete();
+            });
+
+        } catch (QueryException $exception) {
+
+            /*
+            |--------------------------------------------------------------------------
+            | PERLINDUNGAN FOREIGN KEY
+            |--------------------------------------------------------------------------
+            |
+            | Menangani apabila terdapat referensi DO
+            | yang menyebabkan penghapusan ditolak database.
+            |
+            |--------------------------------------------------------------------------
+            */
+
+            $existingExpedition = Expedition::query()
+                ->find($expeditionId);
+
+            if (
+                $existingExpedition
+                && $existingExpedition->hasDeliveryOrders()
+            ) {
+
+                return redirect()
+                    ->route('expeditions.index')
+                    ->withErrors([
+                        'expedition' =>
+                            'Perusahaan ekspedisi tidak dapat dihapus karena sudah memiliki histori Delivery Order. Silakan nonaktifkan perusahaan tersebut.',
+                    ]);
+            }
+
+            /*
+            | Error database lainnya tetap diteruskan
+            | agar tidak menyembunyikan masalah sistem.
+            */
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('expeditions.index')
@@ -128,26 +225,32 @@ class ExpeditionController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    private function validateExpedition(Request $request): array
-    {
+    private function validateExpedition(
+        Request $request
+    ): array {
+
         $validated = $request->validate([
             'company_name' => [
                 'required',
                 'string',
                 'max:150',
             ],
+
             'supports_air' => [
                 'nullable',
                 'boolean',
             ],
+
             'supports_sea' => [
                 'nullable',
                 'boolean',
             ],
+
             'supports_land' => [
                 'nullable',
                 'boolean',
             ],
+
             'is_active' => [
                 'nullable',
                 'boolean',
@@ -155,12 +258,35 @@ class ExpeditionController extends Controller
         ]);
 
         $data = [
-            'company_name' => trim($validated['company_name']),
-            'supports_air' => $request->boolean('supports_air'),
-            'supports_sea' => $request->boolean('supports_sea'),
-            'supports_land' => $request->boolean('supports_land'),
-            'is_active' => $request->boolean('is_active'),
+            'company_name' =>
+                trim($validated['company_name']),
+
+            'supports_air' =>
+                $request->boolean('supports_air'),
+
+            'supports_sea' =>
+                $request->boolean('supports_sea'),
+
+            'supports_land' =>
+                $request->boolean('supports_land'),
+
+            'is_active' =>
+                $request->boolean('is_active'),
         ];
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI NAMA PERUSAHAAN
+        |--------------------------------------------------------------------------
+        */
+
+        if ($data['company_name'] === '') {
+
+            throw ValidationException::withMessages([
+                'company_name' =>
+                    'Nama perusahaan ekspedisi wajib diisi.',
+            ]);
+        }
 
         /*
         |--------------------------------------------------------------------------
@@ -169,10 +295,11 @@ class ExpeditionController extends Controller
         */
 
         if (
-            !$data['supports_air']
-            && !$data['supports_sea']
-            && !$data['supports_land']
+            ! $data['supports_air']
+            && ! $data['supports_sea']
+            && ! $data['supports_land']
         ) {
+
             throw ValidationException::withMessages([
                 'supports_air' =>
                     'Pilih minimal satu kategori pengiriman: Udara, Laut, atau Darat.',

@@ -22,6 +22,14 @@ class OutstandingPart extends Model
         'due_date',
         'notes',
         'created_by',
+
+        /*
+        |--------------------------------------------------------------------------
+        | RELASI KONTRAK CONSIGNMENT
+        |--------------------------------------------------------------------------
+        */
+
+        'consignment_contract_item_id',
     ];
 
     protected $casts = [
@@ -29,6 +37,7 @@ class OutstandingPart extends Model
         'due_date' => 'date',
         'requested_quantity' => 'decimal:4',
         'supplied_quantity' => 'decimal:4',
+        'consignment_contract_item_id' => 'integer',
     ];
 
     public function product(): BelongsTo
@@ -44,6 +53,25 @@ class OutstandingPart extends Model
         return $this->belongsTo(
             User::class,
             'created_by'
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RELASI ITEM KONTRAK CONSIGNMENT
+    |--------------------------------------------------------------------------
+    |
+    | Outstanding Parts lama dan Normal tetap dapat
+    | digunakan tanpa memiliki relasi kontrak.
+    |
+    |--------------------------------------------------------------------------
+    */
+
+    public function contractItem(): BelongsTo
+    {
+        return $this->belongsTo(
+            ConsignmentContractItem::class,
+            'consignment_contract_item_id'
         );
     }
 

@@ -4,25 +4,39 @@ namespace App\Http\Controllers;
 
 use App\Enums\StockMovementType;
 use App\Http\Requests\StoreLabelPrintRequest;
+use App\Models\ConsignmentContract;
+use App\Models\ConsignmentContractItem;
+use App\Models\ConsignmentCustomerItem;
+use App\Models\ConsignmentShipment;
 use App\Models\LabelPrint;
 use App\Models\Product;
+use App\Models\StockBalance;
 use App\Models\Warehouse;
 use App\Services\BarcodeService;
+use App\Services\ConsignmentOutstandingService;
 use App\Services\LabelBrandingService;
 use App\Services\StockService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use DomainException;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Throwable;
 
 class LabelPrintController extends Controller
 {
+    /*
+    |--------------------------------------------------------------------------
+    | DAFTAR LABEL
+    |--------------------------------------------------------------------------
+    */
+
     public function index(Request $request): View
     {
         $search = $request->string('search')->trim()->toString();
@@ -30,62 +44,29 @@ class LabelPrintController extends Controller
 
         $labels = LabelPrint::query()
             ->with(['product', 'creator'])
-            ->when(
-                $search,
-                fn ($query) => $query->where(
-                    function ($query) use ($search) {
-                        $query
-                            ->where(
-                                'purchase_order_no',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhere(
-                                'delivery_note_no',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhere(
-                                'customer_part_no',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhere(
-                                'sender_address',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhere(
-                                'recipient_address',
-                                'like',
-                                "%{$search}%"
-                            )
-                            ->orWhereHas(
-                                'product',
-                                fn ($product) => $product
-                                    ->where(
-                                        'name',
-                                        'like',
-                                        "%{$search}%"
-                                    )
-                                    ->orWhere(
-                                        'sku',
-                                        'like',
-                                        "%{$search}%"
-                                    )
-                            );
-                    }
-                )
-            )
+            ->when($search, fn ($query) => $query->where(
+                function ($query) use ($search) {
+                    $query
+                        ->where('purchase_order_no', 'like', "%{$search}%")
+                        ->orWhere('delivery_note_no', 'like', "%{$search}%")
+                        ->orWhere('customer_part_no', 'like', "%{$search}%")
+                        ->orWhere('sender_address', 'like', "%{$search}%")
+                        ->orWhere('recipient_address', 'like', "%{$search}%")
+                        ->orWhereHas(
+                            'product',
+                            fn ($product) => $product
+                                ->where('name', 'like', "%{$search}%")
+                                ->orWhere('sku', 'like', "%{$search}%")
+                        );
+                }
+            ))
             ->when(
                 $status === 'printed',
-                fn ($query) =>
-                    $query->whereNotNull('printed_at')
+                fn ($query) => $query->whereNotNull('printed_at')
             )
             ->when(
                 $status === 'ready',
-                fn ($query) =>
-                    $query->whereNull('printed_at')
+                fn ($query) => $query->whereNull('printed_at')
             )
             ->latest()
             ->paginate(25)
@@ -93,26 +74,18 @@ class LabelPrintController extends Controller
 
         return view(
             'labels.index',
-            compact(
-                'labels',
-                'search',
-                'status'
-            )
+            compact('labels', 'search', 'status')
         );
     }
 
-    public function create(
-        BarcodeService $barcode
-    ): View {
-        /*
-        |--------------------------------------------------------------------------
-        | Produk Inventory
-        |--------------------------------------------------------------------------
-        |
-        | Hanya produk aktif yang menggunakan tracking inventory.
-        |
-        */
+    /*
+    |--------------------------------------------------------------------------
+    | FORM PEMBUATAN LABEL
+    |--------------------------------------------------------------------------
+    */
 
+    public function create(BarcodeService $barcode): View
+    {
         $products = Product::query()
             ->select([
                 'id',
@@ -135,51 +108,25 @@ class LabelPrintController extends Controller
             )
             ->orderBy('name')
             ->get()
-            ->map(
-                fn (Product $product) => [
-                    'id' =>
-                        $product->id,
-
-                    'sku' =>
-                        $product->sku,
-
-                    'name' =>
-                        $product->name,
-
-                    'description' =>
-                        $product->description,
-
-                    'customer_part_no' =>
-                        $product->customer_part_no,
-
-                    'supplier_code' =>
-                        $product->supplier_code,
-
-                    'barcode_value' =>
-                        $product->barcode_value,
-
-                    'uom' =>
-                        $product->uom,
-
-                    'inventory_stock' =>
-                        (float) (
-                            $product->inventory_stock
-                            ?? 0
-                        ),
-
-                    'category_name' =>
-                        $product
-                            ->category
-                            ?->name,
-
-                    'catalog_url' =>
-                        $product->catalogUrl(),
-                ]
-            );
+            ->map(fn ($product) => [
+                'id' => $product->id,
+                'sku' => $product->sku,
+                'name' => $product->name,
+                'description' => $product->description,
+                'customer_part_no' => $product->customer_part_no,
+                'supplier_code' => $product->supplier_code,
+                'barcode_value' => $product->barcode_value,
+                'uom' => $product->uom,
+                'inventory_stock' => (float) (
+                    $product->inventory_stock ?? 0
+                ),
+                'category_name' => $product->category?->name,
+                'catalog_url' => $product->catalogUrl(),
+            ]);
 
         /*
         |--------------------------------------------------------------------------
-        | Gudang Aktif
+        | DAFTAR GUDANG ASAL
         |--------------------------------------------------------------------------
         */
 
@@ -190,318 +137,1011 @@ class LabelPrintController extends Controller
                 'id',
                 'code',
                 'name',
+                'warehouse_type',
+                'customer_id',
             ]);
 
         /*
         |--------------------------------------------------------------------------
-        | QR Catalog
+        | DAFTAR GUDANG CUSTOMER TUJUAN
+        |--------------------------------------------------------------------------
+        */
+
+        $consignmentCustomerWarehouses = Warehouse::query()
+            ->where('warehouse_type', 'consignment_customer')
+            ->where('is_active', true)
+            ->whereNotNull('customer_id')
+            ->whereHas(
+                'customer',
+                fn ($query) => $query
+                    ->where('is_customer', true)
+                    ->where('is_active', true)
+            )
+            ->with([
+                'customer:id,code,name,address',
+            ])
+            ->orderBy('name')
+            ->get([
+                'id',
+                'code',
+                'name',
+                'warehouse_type',
+                'customer_id',
+                'is_active',
+            ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | DAFTAR ITEM KONTRAK CONSIGNMENT AKTIF
+        |--------------------------------------------------------------------------
+        */
+
+        $consignmentContractItems =
+            ConsignmentContractItem::query()
+                ->whereIn(
+                    'product_id',
+                    $products->pluck('id')
+                )
+                ->whereHas(
+                    'contract',
+                    function ($query) use (
+                        $consignmentCustomerWarehouses
+                    ) {
+                        $query
+                            ->where(
+                                'status',
+                                'active'
+                            )
+                            ->whereIn(
+                                'customer_id',
+                                $consignmentCustomerWarehouses
+                                    ->pluck('customer_id')
+                                    ->unique()
+                                    ->values()
+                            )
+                            ->whereDate(
+                                'contract_date',
+                                '<=',
+                                now()->toDateString()
+                            );
+                    }
+                )
+                ->with([
+                    'contract',
+                ])
+                ->withSum(
+                    'shipments as shipped_quantity_total',
+                    'quantity'
+                )
+                ->withSum(
+                    'usageItems as used_quantity_total',
+                    'quantity'
+                )
+                ->orderBy('id')
+                ->get()
+                ->map(function ($item) {
+
+                    $shippedQuantity = (float) (
+                        $item->shipped_quantity_total ?? 0
+                    );
+
+                    $usedQuantity = (float) (
+                        $item->used_quantity_total ?? 0
+                    );
+
+                    return [
+                        'id' =>
+                            $item->id,
+
+                        'contract_id' =>
+                            $item->consignment_contract_id,
+
+                        'contract_uuid' =>
+                            $item->contract->uuid,
+
+                        'contract_number' =>
+                            $item->contract->contract_number,
+
+                        'contract_date' =>
+                            $item->contract->contract_date
+                                ->format('d/m/Y'),
+
+                        'customer_id' =>
+                            $item->contract->customer_id,
+
+                        'product_id' =>
+                            $item->product_id,
+
+                        'part_number' =>
+                            $item->part_number,
+
+                        'part_name' =>
+                            $item->part_name,
+
+                        'unit' =>
+                            $item->unit,
+
+                        'required_quantity' =>
+                            (float) $item->required_quantity,
+
+                        'shipped_quantity' =>
+                            $shippedQuantity,
+
+                        'used_quantity' =>
+                            $usedQuantity,
+                    ];
+                })
+                ->values();
+
+        /*
+        |--------------------------------------------------------------------------
+        | QR CATALOG
         |--------------------------------------------------------------------------
         */
 
         $catalogQrs = $products
             ->pluck('catalog_url')
-            ->push(
-                route(
-                    'catalogs.patria'
-                )
-            )
+            ->push(route('catalogs.patria'))
             ->unique()
             ->mapWithKeys(
                 fn ($url) => [
-                    $url =>
-                        $barcode->qrDataUri(
-                            $url
-                        ),
+                    $url => $barcode->qrDataUri($url),
                 ]
             );
 
-        return view(
-            'labels.create',
-            [
-                'products' =>
-                    $products,
+        /*
+        |--------------------------------------------------------------------------
+        | IDEMPOTENCY TOKEN FORM
+        |--------------------------------------------------------------------------
+        |
+        | Setiap pembukaan form baru mendapatkan UUID baru.
+        |
+        | Apabila terjadi validation error, token sebelumnya
+        | dipertahankan agar request tidak tercatat dua kali.
+        |
+        |--------------------------------------------------------------------------
+        */
 
-                'warehouses' =>
-                    $warehouses,
-
-                'catalogQrs' =>
-                    $catalogQrs,
-
-                'catalogQrDataUri' =>
-                    $barcode->qrDataUri(
-                        route(
-                            'catalogs.patria'
-                        )
-                    ),
-            ]
+        $oldToken = session()->getOldInput(
+            'idempotency_token'
         );
+
+        $idempotencyToken =
+
+            is_string($oldToken)
+            && Str::isUuid($oldToken)
+
+                ? strtolower($oldToken)
+
+                : (string) Str::uuid();
+
+        return view('labels.create', [
+            'products' => $products,
+
+            'warehouses' => $warehouses,
+
+            'consignmentCustomerWarehouses' =>
+                $consignmentCustomerWarehouses,
+
+            'consignmentContractItems' =>
+                $consignmentContractItems,
+
+            'catalogQrs' => $catalogQrs,
+
+            'catalogQrDataUri' =>
+                $barcode->qrDataUri(
+                    route('catalogs.patria')
+                ),
+
+            'idempotencyToken' =>
+                $idempotencyToken,
+        ]);
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SIMPAN LABEL DAN TRANSAKSI STOCK
+    |--------------------------------------------------------------------------
+    */
 
     public function store(
         StoreLabelPrintRequest $request,
-        StockService $stock
+        StockService $stock,
+        ConsignmentOutstandingService $outstandingService
     ): RedirectResponse {
+
         /*
         |--------------------------------------------------------------------------
-        | Validasi Stock
+        | AMBIL IDENTITAS TRANSAKSI
         |--------------------------------------------------------------------------
-        |
-        | Warehouse tidak disimpan langsung ke tabel label_prints.
-        | Warehouse digunakan untuk menentukan gudang mana yang stock-nya
-        | akan dikurangi.
-        |
         */
 
-        $stockInput = $request->validate([
-            'warehouse_id' => [
-                'required',
-                'integer',
-                'exists:warehouses,id',
-            ],
-
-            'quantity' => [
-                'required',
-                'numeric',
-                'gt:0',
-                'max:99999999',
-            ],
-        ], [], [
-            'warehouse_id' => 'gudang',
-            'quantity' => 'jumlah',
-        ]);
+        $idempotencyToken = strtolower(
+            (string) $request->validated(
+                'idempotency_token'
+            )
+        );
 
         /*
         |--------------------------------------------------------------------------
-        | Product
+        | CEK APAKAH TRANSAKSI SUDAH PERNAH DIPROSES
+        |--------------------------------------------------------------------------
+        |
+        | Request dengan token yang sama tidak boleh
+        | kembali membuat label atau mengubah stok.
+        |
+        |--------------------------------------------------------------------------
+        */
+
+        $existingLabel =
+            $this->findLabelByIdempotencyToken(
+                $idempotencyToken
+            );
+
+        if ($existingLabel !== null) {
+
+            return $this->existingLabelResponse(
+                $request,
+                $existingLabel
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI INPUT STOCK
+        |--------------------------------------------------------------------------
+        */
+
+        $stockInput = $request->validate(
+            [
+                'warehouse_id' => [
+                    'required',
+                    'integer',
+                    Rule::exists('warehouses', 'id')
+                        ->where('is_active', true)
+                        ->whereNull('deleted_at'),
+                ],
+
+                'quantity' => [
+                    'required',
+                    'numeric',
+                    'gt:0',
+                    'max:99999999',
+                ],
+
+                'destination_warehouse_id' => [
+                    'nullable',
+                    'integer',
+                    'different:warehouse_id',
+                    Rule::exists('warehouses', 'id')
+                        ->where(
+                            'warehouse_type',
+                            'consignment_customer'
+                        )
+                        ->where('is_active', true)
+                        ->whereNull('deleted_at'),
+                ],
+            ],
+            [
+                'destination_warehouse_id.exists' =>
+                    'Gudang tujuan harus merupakan gudang Consignment Customer yang aktif.',
+            ],
+            [
+                'warehouse_id' => 'gudang asal',
+                'quantity' => 'jumlah',
+                'destination_warehouse_id' =>
+                    'gudang customer tujuan',
+            ]
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | AMBIL ITEM KONTRAK CONSIGNMENT
+        |--------------------------------------------------------------------------
+        */
+
+        $contractItemId = $request->filled(
+            'consignment_contract_item_id'
+        )
+            ? $request->integer(
+                'consignment_contract_item_id'
+            )
+            : null;
+
+        /*
+        |--------------------------------------------------------------------------
+        | AMBIL PRODUK
         |--------------------------------------------------------------------------
         */
 
         $product = Product::query()
-            ->whereKey(
-                $request->integer(
-                    'product_id'
-                )
-            )
+            ->whereKey($request->integer('product_id'))
             ->where('is_active', true)
             ->where('track_inventory', true)
             ->firstOrFail();
 
         /*
         |--------------------------------------------------------------------------
-        | Warehouse
+        | AMBIL GUDANG ASAL
         |--------------------------------------------------------------------------
         */
 
         $warehouse = Warehouse::query()
-            ->whereKey(
-                (int) $stockInput[
-                    'warehouse_id'
-                ]
-            )
+            ->whereKey((int) $stockInput['warehouse_id'])
             ->where('is_active', true)
             ->firstOrFail();
 
-        $quantity =
-            (float) $stockInput[
-                'quantity'
-            ];
+        $quantity = (float) $stockInput['quantity'];
 
         /*
         |--------------------------------------------------------------------------
-        | UUID Label
+        | IDENTIFIKASI JENIS PENGIRIMAN
         |--------------------------------------------------------------------------
         */
 
-        $uuid =
-            (string) Str::uuid();
+        $isConsignmentTransfer =
+            $warehouse->warehouse_type === 'consignment_waf';
 
-        $logoPath = null;
+        $destinationWarehouse = null;
 
         /*
         |--------------------------------------------------------------------------
-        | Logo Label
+        | VALIDASI GUDANG TUJUAN CONSIGNMENT
         |--------------------------------------------------------------------------
         */
 
-        if (
-            $request->hasFile(
-                'logo'
-            )
-        ) {
-            $logoPath =
-                $request
-                    ->file('logo')
-                    ->store(
-                        'logos/labels',
-                        'public'
-                    );
-        } elseif (
-            $product->logo_path &&
-            Storage::disk('public')
-                ->exists(
-                    $product->logo_path
-                )
-        ) {
-            $extension =
-                pathinfo(
-                    $product->logo_path,
-                    PATHINFO_EXTENSION
-                )
-                ?: 'png';
+        if ($isConsignmentTransfer) {
 
-            $logoPath =
-                "logos/labels/{$uuid}.{$extension}";
+            if (empty($stockInput['destination_warehouse_id'])) {
 
-            Storage::disk('public')
-                ->copy(
-                    $product->logo_path,
-                    $logoPath
-                );
+                return back()
+                    ->withErrors([
+                        'destination_warehouse_id' =>
+                            'Pilih gudang customer tujuan untuk pengiriman Consignment WAF.',
+                    ])
+                    ->withInput();
+            }
+
+            $destinationWarehouse = Warehouse::query()
+                ->whereKey(
+                    (int) $stockInput['destination_warehouse_id']
+                )
+                ->where(
+                    'warehouse_type',
+                    'consignment_customer'
+                )
+                ->where('is_active', true)
+                ->whereNotNull('customer_id')
+                ->whereHas(
+                    'customer',
+                    fn ($query) => $query
+                        ->where('is_customer', true)
+                        ->where('is_active', true)
+                )
+                ->with('customer')
+                ->first();
+
+            if (! $destinationWarehouse) {
+
+                return back()
+                    ->withErrors([
+                        'destination_warehouse_id' =>
+                            'Gudang tujuan atau customer tidak aktif atau tidak ditemukan.',
+                    ])
+                    ->withInput();
+            }
         }
 
         /*
         |--------------------------------------------------------------------------
-        | Validated Label Data
+        | VALIDASI GUDANG NON-CONSIGNMENT
         |--------------------------------------------------------------------------
         */
 
-        $validated =
-            collect(
-                $request->validated()
-            )
-                ->except([
-                    'logo',
-                    'warehouse_id',
+        if (
+            ! $isConsignmentTransfer &&
+            ! empty($stockInput['destination_warehouse_id'])
+        ) {
+
+            return back()
+                ->withErrors([
+                    'destination_warehouse_id' =>
+                        'Gudang tujuan customer hanya digunakan untuk pengiriman Consignment WAF.',
                 ])
-                ->all();
-
-        /*
-         * Pastikan quantity menggunakan hasil validasi
-         * stock di atas.
-         */
-        $validated[
-            'quantity'
-        ] = $quantity;
+                ->withInput();
+        }
 
         /*
         |--------------------------------------------------------------------------
-        | Snapshot Stock Sebelum Label Dibuat
+        | VALIDASI KONTRAK PADA PENGIRIMAN NORMAL
         |--------------------------------------------------------------------------
-        |
-        | Nilai ini tetap disimpan sebagai snapshot inventory pada saat
-        | label dibuat.
-        |
         */
 
-        $inventoryStockBefore =
-            (float) $product
-                ->stockBalances()
-                ->sum(
-                    'quantity'
-                );
+        if (
+            ! $isConsignmentTransfer
+            && $contractItemId !== null
+        ) {
+
+            return back()
+                ->withErrors([
+                    'consignment_contract_item_id' =>
+                        'Kontrak Consignment hanya digunakan untuk pengiriman dari gudang Consignment WAF.',
+                ])
+                ->withInput();
+        }
 
         /*
         |--------------------------------------------------------------------------
-        | Create Label + Stock Out
+        | UUID DAN LOGO LABEL
+        |--------------------------------------------------------------------------
+        */
+
+        $uuid = (string) Str::uuid();
+
+        $logoPath = null;
+
+        if ($request->hasFile('logo')) {
+
+            $logoPath = $request
+                ->file('logo')
+                ->store('logos/labels', 'public');
+
+        } elseif (
+            $product->logo_path &&
+            Storage::disk('public')->exists(
+                $product->logo_path
+            )
+        ) {
+
+            $extension = pathinfo(
+                $product->logo_path,
+                PATHINFO_EXTENSION
+            ) ?: 'png';
+
+            $logoPath = "logos/labels/{$uuid}.{$extension}";
+
+            Storage::disk('public')->copy(
+                $product->logo_path,
+                $logoPath
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | DATA LABEL
+        |--------------------------------------------------------------------------
+        */
+
+        $validated = collect($request->validated())
+            ->except([
+                'logo',
+                'warehouse_id',
+                'destination_warehouse_id',
+                'consignment_contract_item_id',
+                'idempotency_token',
+            ])
+            ->all();
+
+        $validated['quantity'] = $quantity;
+
+        /*
+        |--------------------------------------------------------------------------
+        | SNAPSHOT INVENTORY
+        |--------------------------------------------------------------------------
+        */
+
+        $inventoryStockBefore = (float) $product
+            ->stockBalances()
+            ->sum('quantity');
+
+        /*
+        |--------------------------------------------------------------------------
+        | DATABASE TRANSACTION
         |--------------------------------------------------------------------------
         |
-        | Kedua proses berada dalam database transaction.
+        | Pembuatan label, perubahan stok, histori pengiriman
+        | dan pemenuhan Outstanding harus berhasil bersamaan.
         |
-        | Jika stock tidak cukup:
-        | - Label tidak jadi dibuat
-        | - Stock tidak berubah
+        | Unique index idempotency_token menjadi pengaman
+        | apabila request dengan token yang sama diproses
+        | pada waktu yang bersamaan.
         |
+        |--------------------------------------------------------------------------
         */
 
         try {
-            $labelPrint =
-                DB::transaction(
-                    function () use (
-                        $request,
-                        $stock,
-                        $product,
-                        $warehouse,
-                        $quantity,
-                        $uuid,
-                        $logoPath,
-                        $validated,
-                        $inventoryStockBefore
-                    ) {
+
+            $labelPrint = DB::transaction(
+                function () use (
+                    $request,
+                    $stock,
+                    $outstandingService,
+                    $product,
+                    $warehouse,
+                    $destinationWarehouse,
+                    $isConsignmentTransfer,
+                    $quantity,
+                    $uuid,
+                    $logoPath,
+                    $validated,
+                    $inventoryStockBefore,
+                    $contractItemId,
+                    $idempotencyToken
+                ) {
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | PEMERIKSAAN ULANG TOKEN
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $existingLabel =
+                        $this->findLabelByIdempotencyToken(
+                            $idempotencyToken
+                        );
+
+                    if ($existingLabel !== null) {
+
+                        return $existingLabel;
+                    }
+
+                    $transferSource = null;
+
+                    $transferDestination = null;
+
+                    $transferCost = 0;
+
+                    $lockedContract = null;
+
+                    $lockedContractItem = null;
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | KUNCI KONTRAK CONSIGNMENT
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if ($contractItemId !== null) {
+
+                        $selectedContractItem =
+                            ConsignmentContractItem::query()
+                                ->whereKey(
+                                    $contractItemId
+                                )
+                                ->first();
+
+                        if (! $selectedContractItem) {
+
+                            throw new DomainException(
+                                'Item kontrak Consignment tidak ditemukan.'
+                            );
+                        }
+
+                        $lockedContract =
+                            ConsignmentContract::query()
+                                ->whereKey(
+                                    $selectedContractItem
+                                        ->consignment_contract_id
+                                )
+                                ->lockForUpdate()
+                                ->first();
+
+                        if (
+                            ! $lockedContract
+                            || ! $lockedContract->isActive()
+                        ) {
+
+                            throw new DomainException(
+                                'Kontrak Consignment tidak ditemukan atau sudah tidak aktif.'
+                            );
+                        }
+
+                        if (
+                            $lockedContract->contract_date
+                                ->toDateString()
+                            > now()->toDateString()
+                        ) {
+
+                            throw new DomainException(
+                                'Pengiriman belum dapat dilakukan sebelum tanggal kontrak.'
+                            );
+                        }
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | VALIDASI ULANG GUDANG CONSIGNMENT
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if ($isConsignmentTransfer) {
+
+                        $lockedWarehouses = Warehouse::query()
+                            ->whereIn('id', [
+                                $warehouse->id,
+                                $destinationWarehouse->id,
+                            ])
+                            ->orderBy('id')
+                            ->lockForUpdate()
+                            ->get()
+                            ->keyBy('id');
+
+                        $transferSource = $lockedWarehouses->get(
+                            $warehouse->id
+                        );
+
+                        $transferDestination = $lockedWarehouses->get(
+                            $destinationWarehouse->id
+                        );
+
+                        if (
+                            ! $transferSource ||
+                            ! $transferSource->is_active ||
+                            $transferSource->warehouse_type
+                                !== 'consignment_waf'
+                        ) {
+
+                            throw new DomainException(
+                                'Gudang Consignment WAF tidak aktif atau tidak valid.'
+                            );
+                        }
+
+                        if (
+                            ! $transferDestination ||
+                            ! $transferDestination->is_active ||
+                            $transferDestination->warehouse_type
+                                !== 'consignment_customer' ||
+                            ! $transferDestination->customer_id
+                        ) {
+
+                            throw new DomainException(
+                                'Gudang customer tujuan tidak aktif atau tidak valid.'
+                            );
+                        }
+
                         /*
                         |--------------------------------------------------------------------------
-                        | Create Label
+                        | VALIDASI CUSTOMER
                         |--------------------------------------------------------------------------
                         */
 
-                        $labelPrint =
-                            LabelPrint::create([
-                                ...$validated,
+                        $customer = $transferDestination
+                            ->customer()
+                            ->where('is_customer', true)
+                            ->where('is_active', true)
+                            ->first();
 
-                                'purchase_order_no' =>
-                                    $validated[
-                                        'purchase_order_no'
-                                    ]
-                                    ?? '',
+                        if (! $customer) {
+
+                            throw new DomainException(
+                                'Customer tujuan tidak aktif atau tidak ditemukan.'
+                            );
+                        }
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | VALIDASI ULANG ITEM KONTRAK
+                        |--------------------------------------------------------------------------
+                        */
+
+                        if ($contractItemId !== null) {
+
+                            if (
+                                ! $lockedContract
+                                ||
+                                (int) $lockedContract->customer_id
+                                !==
+                                (int) $transferDestination->customer_id
+                            ) {
+
+                                throw new DomainException(
+                                    'Customer pemilik kontrak tidak sesuai dengan gudang tujuan.'
+                                );
+                            }
+
+                            $lockedContractItem =
+                                ConsignmentContractItem::query()
+                                    ->whereKey(
+                                        $contractItemId
+                                    )
+                                    ->where(
+                                        'consignment_contract_id',
+                                        $lockedContract->id
+                                    )
+                                    ->lockForUpdate()
+                                    ->first();
+
+                            if (! $lockedContractItem) {
+
+                                throw new DomainException(
+                                    'Item tidak ditemukan pada kontrak Consignment.'
+                                );
+                            }
+
+                            if (
+                                (int) $lockedContractItem->product_id
+                                !==
+                                (int) $product->id
+                            ) {
+
+                                throw new DomainException(
+                                    'Produk yang dipilih tidak sesuai dengan item kontrak.'
+                                );
+                            }
+
+                            /*
+                            |--------------------------------------------------------------------------
+                            | VALIDASI SATUAN PRODUK KONTRAK
+                            |--------------------------------------------------------------------------
+                            */
+
+                            $contractUnit = trim(
+                                (string) $lockedContractItem->unit
+                            );
+
+                            $productUnit = trim(
+                                (string) $product->uom
+                            );
+
+                            $labelUnit = trim(
+                                (string) $validated['uom']
+                            );
+
+                            if (
+                                (
+                                    $contractUnit !== ''
+
+                                    && strcasecmp(
+                                        $contractUnit,
+                                        $productUnit
+                                    ) !== 0
+                                )
+                                ||
+                                strcasecmp(
+                                    $labelUnit,
+                                    $productUnit
+                                ) !== 0
+                            ) {
+
+                                throw new DomainException(
+                                    'Satuan label, produk dan item kontrak tidak sesuai.'
+                                );
+                            }
+                        }
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | CEK SALDO WAF DAN HARGA POKOK
+                        |--------------------------------------------------------------------------
+                        */
+
+                        $sourceBalance = StockBalance::query()
+                            ->where(
+                                'product_id',
+                                $product->id
+                            )
+                            ->where(
+                                'warehouse_id',
+                                $transferSource->id
+                            )
+                            ->lockForUpdate()
+                            ->first();
+
+                        $availableQuantity = (float) (
+                            $sourceBalance?->quantity ?? 0
+                        );
+
+                        if ($availableQuantity < $quantity) {
+
+                            throw new DomainException(
+                                'Stok Consignment WAF tidak mencukupi. '
+                                . 'Saldo tersedia: '
+                                . $availableQuantity
+                                . ' '
+                                . $product->uom
+                                . '.'
+                            );
+                        }
+
+                        $transferCost = (float) (
+                            $sourceBalance?->average_cost ?? 0
+                        );
+                    }
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | SIMPAN LABEL
+                    |--------------------------------------------------------------------------
+                    |
+                    | Label dibuat sebelum transaksi stock.
+                    |
+                    | Jika token sudah digunakan, unique index
+                    | akan menolak pembuatan record tambahan.
+                    |
+                    |--------------------------------------------------------------------------
+                    */
+
+                    $labelPrint = LabelPrint::create([
+                        ...$validated,
+
+                        'idempotency_token' =>
+                            $idempotencyToken,
+
+                        'purchase_order_no' =>
+                            $validated['purchase_order_no'] ?? '',
+
+                        'quantity' => $quantity,
+
+                        'uuid' => $uuid,
+
+                        'created_by' => $request->user()->id,
+
+                        'barcode_value' =>
+                            $product->barcode_value,
+
+                        'inventory_stock' =>
+                            $inventoryStockBefore,
+
+                        'logo_path' => $logoPath,
+
+                        'product_snapshot' => [
+                            ...$product->only([
+                                'sku',
+                                'name',
+                                'description',
+                                'customer_part_no',
+                                'supplier_code',
+                                'barcode_value',
+                                'uom',
+                            ]),
+
+                            'category_name' =>
+                                $product->category?->name,
+
+                            'catalog_url' =>
+                                $product->catalogUrl(),
+                        ],
+                    ]);
+
+                    /*
+                    |--------------------------------------------------------------------------
+                    | PENGIRIMAN CONSIGNMENT WAF
+                    |--------------------------------------------------------------------------
+                    */
+
+                    if ($isConsignmentTransfer) {
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | DAFTARKAN ITEM CONSIGNMENT CUSTOMER
+                        |--------------------------------------------------------------------------
+                        */
+
+                        ConsignmentCustomerItem::firstOrCreate([
+                            'customer_id' =>
+                                $transferDestination->customer_id,
+
+                            'product_id' =>
+                                $product->id,
+                        ]);
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | STOCK OUT DARI WAF
+                        |--------------------------------------------------------------------------
+                        */
+
+                        $stock->post(
+                            $product,
+                            $transferSource,
+                            -$quantity,
+                            StockMovementType::StockOut,
+                            $transferCost,
+
+                            reference: $labelPrint,
+
+                            postedBy: $request->user()->id,
+
+                            notes:
+                                'Consignment Transfer OUT ke '
+                                . $transferDestination->code
+                                . ' | Label '
+                                . $labelPrint->uuid
+                                . '.',
+                        );
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | STOCK IN KE CUSTOMER
+                        |--------------------------------------------------------------------------
+                        */
+
+                        $stock->post(
+                            $product,
+                            $transferDestination,
+                            $quantity,
+                            StockMovementType::StockIn,
+                            $transferCost,
+
+                            reference: $labelPrint,
+
+                            postedBy: $request->user()->id,
+
+                            notes:
+                                'Consignment Transfer IN dari '
+                                . $transferSource->code
+                                . ' | Label '
+                                . $labelPrint->uuid
+                                . '.',
+                        );
+
+                        /*
+                        |--------------------------------------------------------------------------
+                        | HISTORI PENGIRIMAN KONTRAK CONSIGNMENT
+                        |--------------------------------------------------------------------------
+                        */
+
+                        if ($lockedContractItem !== null) {
+
+                            $shipment = ConsignmentShipment::create([
+
+                                'consignment_contract_item_id' =>
+                                    $lockedContractItem->id,
+
+                                'shipment_date' =>
+                                    now()->toDateString(),
+
+                                'source_warehouse_id' =>
+                                    $transferSource->id,
+
+                                'destination_warehouse_id' =>
+                                    $transferDestination->id,
 
                                 'quantity' =>
                                     $quantity,
 
-                                'uuid' =>
-                                    $uuid,
+                                'label_print_id' =>
+                                    $labelPrint->id,
+
+                                'delivery_order_id' =>
+                                    null,
+
+                                'reference_number' =>
+                                    $labelPrint->delivery_note_no,
+
+                                'notes' =>
+                                    'Pengiriman Consignment melalui Label Barcode '
+                                    . $labelPrint->uuid
+                                    . '.',
 
                                 'created_by' =>
-                                    $request
-                                        ->user()
-                                        ->id,
-
-                                'barcode_value' =>
-                                    $product
-                                        ->barcode_value,
-
-                                /*
-                                 * Snapshot stock sebelum
-                                 * dikurangi oleh label.
-                                 */
-                                'inventory_stock' =>
-                                    $inventoryStockBefore,
-
-                                'logo_path' =>
-                                    $logoPath,
-
-                                'product_snapshot' => [
-                                    ...$product->only([
-                                        'sku',
-                                        'name',
-                                        'description',
-                                        'customer_part_no',
-                                        'supplier_code',
-                                        'barcode_value',
-                                        'uom',
-                                    ]),
-
-                                    'category_name' =>
-                                        $product
-                                            ->category
-                                            ?->name,
-
-                                    'catalog_url' =>
-                                        $product
-                                            ->catalogUrl(),
-                                ],
+                                    $request->user()->id,
                             ]);
+
+                            /*
+                            |--------------------------------------------------------------------------
+                            | PEMENUHAN OUTSTANDING CONSIGNMENT
+                            |--------------------------------------------------------------------------
+                            |
+                            | Tetap berada dalam database transaction
+                            | yang sama dengan pembuatan label.
+                            |
+                            | Tidak melakukan transaksi stok tambahan.
+                            |
+                            |--------------------------------------------------------------------------
+                            */
+
+                            $outstandingService->fulfill(
+                                $shipment
+                            );
+                        }
+
+                    } else {
 
                         /*
                         |--------------------------------------------------------------------------
-                        | Stock Keluar Otomatis
+                        | STOCK KELUAR REGULER
                         |--------------------------------------------------------------------------
-                        |
-                        | Qty label menjadi stock keluar.
-                        |
-                        | Contoh:
-                        | Stock awal = 100
-                        | Qty label  = 20
-                        | Stock akhir = 80
-                        |
                         */
 
                         $stock->post(
@@ -510,60 +1150,180 @@ class LabelPrintController extends Controller
                             -$quantity,
                             StockMovementType::StockOut,
                             0,
+
                             reference: $labelPrint,
-                            postedBy:
-                                $request
-                                    ->user()
-                                    ->id,
+
+                            postedBy: $request->user()->id,
+
                             notes:
                                 'Stock keluar otomatis dari pembuatan label '
                                 . $labelPrint->uuid
                                 . '.',
                         );
+                    }
 
-                        return $labelPrint;
-                    },
-                    3
-                );
-        } catch (
-            DomainException $exception
-        ) {
-            /*
-             * Kalau stock tidak cukup,
-             * hapus file logo yang sempat dibuat.
-             */
-            $this->deleteStoredLabelLogo(
-                $logoPath
+                    return $labelPrint;
+                },
+                3
             );
+
+        } catch (DomainException $exception) {
+
+            $this->deleteStoredLabelLogo($logoPath);
+
+            /*
+            |--------------------------------------------------------------------------
+            | CEK REQUEST YANG SUDAH BERHASIL
+            |--------------------------------------------------------------------------
+            |
+            | Request pertama mungkin telah berhasil saat
+            | request berikutnya menunggu lock saldo stock.
+            |
+            |--------------------------------------------------------------------------
+            */
+
+            $existingLabel =
+                $this->findLabelByIdempotencyToken(
+                    $idempotencyToken
+                );
+
+            if ($existingLabel !== null) {
+
+                return $this->existingLabelResponse(
+                    $request,
+                    $existingLabel
+                );
+            }
 
             return back()
                 ->withErrors([
-                    'quantity' =>
-                        $exception
-                            ->getMessage(),
+                    'quantity' => $exception->getMessage(),
                 ])
                 ->withInput();
-        } catch (
-            Throwable $exception
-        ) {
+
+        } catch (QueryException $exception) {
+
             /*
-             * Kalau terjadi error database lainnya,
-             * jangan tinggalkan file logo sampah.
-             */
-            $this->deleteStoredLabelLogo(
-                $logoPath
-            );
+            |--------------------------------------------------------------------------
+            | PENANGANAN REQUEST BERSAMAAN
+            |--------------------------------------------------------------------------
+            |
+            | Jika unique index menolak token yang sama,
+            | database transaction request kedua dibatalkan.
+            |
+            | Logo sementara dari request kedua dihapus.
+            | Label dari request pertama tetap dipertahankan.
+            |
+            |--------------------------------------------------------------------------
+            */
+
+            $this->deleteStoredLabelLogo($logoPath);
+
+            $existingLabel =
+                $this->findLabelByIdempotencyToken(
+                    $idempotencyToken
+                );
+
+            if ($existingLabel !== null) {
+
+                return $this->existingLabelResponse(
+                    $request,
+                    $existingLabel
+                );
+            }
+
+            /*
+            |--------------------------------------------------------------------------
+            | ERROR DATABASE LAIN TETAP DITERUSKAN
+            |--------------------------------------------------------------------------
+            */
+
+            throw $exception;
+
+        } catch (Throwable $exception) {
+
+            $this->deleteStoredLabelLogo($logoPath);
 
             throw $exception;
         }
 
-        return redirect()
-            ->route(
-                'labels.show',
+        /*
+        |--------------------------------------------------------------------------
+        | CEK HASIL TRANSAKSI
+        |--------------------------------------------------------------------------
+        |
+        | Jika transaksi mengembalikan label yang sudah ada,
+        | jangan menampilkan pesan bahwa stok baru dipindahkan.
+        |
+        |--------------------------------------------------------------------------
+        */
+
+        if ((string) $labelPrint->uuid !== $uuid) {
+
+            $this->deleteStoredLabelLogo($logoPath);
+
+            return $this->existingLabelResponse(
+                $request,
                 $labelPrint
-            )
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | PESAN BERHASIL CONSIGNMENT
+        |--------------------------------------------------------------------------
+        */
+
+        if ($isConsignmentTransfer) {
+
+            $successMessage =
+
+                'Label consignment berhasil dibuat. '
+
+                . $quantity
+
+                . ' '
+
+                . $product->uom
+
+                . ' dipindahkan dari gudang '
+
+                . $warehouse->code
+
+                . ' ke gudang customer '
+
+                . $destinationWarehouse->code
+
+                . '. Total Master Stock tidak berubah.';
+
+            if ($contractItemId !== null) {
+
+                $successMessage .=
+
+                    ' Qty Dikirim pada kontrak Consignment '
+
+                    . 'berhasil diperbarui.';
+            }
+
+            return redirect()
+                ->route('labels.show', $labelPrint)
+                ->with(
+                    'success',
+                    $successMessage
+                );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | PESAN BERHASIL LABEL REGULER
+        |--------------------------------------------------------------------------
+        */
+
+        return redirect()
+            ->route('labels.show', $labelPrint)
             ->with(
                 'success',
+
                 'Label berhasil dibuat dan stock inventory otomatis berkurang '
                 . $quantity
                 . ' '
@@ -576,46 +1336,188 @@ class LabelPrintController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | CARI LABEL BERDASARKAN IDEMPOTENCY TOKEN
+    |--------------------------------------------------------------------------
+    |
+    | Membaca database utama untuk menghindari pembacaan
+    | data lama apabila menggunakan read replica.
+    |
+    |--------------------------------------------------------------------------
+    */
+
+    private function findLabelByIdempotencyToken(
+        string $token
+    ): ?LabelPrint {
+
+        return LabelPrint::query()
+
+            ->useWritePdo()
+
+            ->where(
+                'idempotency_token',
+                $token
+            )
+
+            ->first();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | RESPONS REQUEST LABEL YANG SUDAH DIPROSES
+    |--------------------------------------------------------------------------
+    |
+    | Token bukan pengganti authorization.
+    |
+    | Hanya pengguna yang membuat label tersebut
+    | yang dapat menerima redirect dari mekanisme ini.
+    |
+    |--------------------------------------------------------------------------
+    */
+
+    private function existingLabelResponse(
+        Request $request,
+        LabelPrint $labelPrint
+    ): RedirectResponse {
+
+        abort_unless(
+
+            $request->user()
+
+            &&
+
+            (int) $labelPrint->created_by
+                === (int) $request->user()->id,
+
+            403,
+
+            'Token transaksi tidak dapat digunakan.'
+        );
+
+        return redirect()
+
+            ->route(
+                'labels.show',
+                $labelPrint
+            )
+
+            ->with(
+
+                'success',
+
+                'Token transaksi ini sudah pernah diproses. '
+
+                . 'Sistem menampilkan label sebelumnya. '
+
+                . 'Tidak ada label baru atau perubahan stok tambahan.'
+
+            );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | HAPUS LABEL
+    |--------------------------------------------------------------------------
+    |
+    | Penghapusan label tidak mengembalikan stok.
+    |
+    | Label yang terhubung dengan histori pengiriman
+    | kontrak tidak dapat dihapus.
+    |
     |--------------------------------------------------------------------------
     */
 
     public function destroy(
         LabelPrint $labelPrint
     ): RedirectResponse {
+
+        try {
+
+            $logoPath = DB::transaction(
+
+                function () use ($labelPrint) {
+
+                    $lockedLabel = LabelPrint::query()
+                        ->whereKey(
+                            $labelPrint->id
+                        )
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $hasConsignmentShipment =
+                        ConsignmentShipment::query()
+                            ->where(
+                                'label_print_id',
+                                $lockedLabel->id
+                            )
+                            ->exists();
+
+                    if ($hasConsignmentShipment) {
+
+                        throw new DomainException(
+
+                            'Label tidak dapat dihapus karena sudah '
+
+                            . 'terhubung dengan histori pengiriman '
+
+                            . 'kontrak Consignment.'
+
+                        );
+                    }
+
+                    $logoPath =
+                        $lockedLabel->logo_path;
+
+                    $lockedLabel->delete();
+
+                    return $logoPath;
+
+                },
+
+                3
+            );
+
+        } catch (DomainException $exception) {
+
+            return redirect()
+                ->route('labels.index')
+                ->withErrors([
+
+                    'label' =>
+                        $exception->getMessage(),
+
+                ]);
+        }
+
         /*
-         * Untuk sementara penghapusan label hanya
-         * menghapus riwayat label.
-         *
-         * Stock yang sudah keluar TIDAK dikembalikan
-         * otomatis.
-         *
-         * Jika nanti mentor/client meminta sistem
-         * reversal stock, fitur tersebut bisa
-         * ditambahkan kemudian.
-         */
+        |--------------------------------------------------------------------------
+        | HAPUS LOGO SETELAH LABEL BERHASIL DIHAPUS
+        |--------------------------------------------------------------------------
+        */
 
         $this->deleteStoredLabelLogo(
-            $labelPrint->logo_path
+            $logoPath
         );
 
-        $labelPrint->delete();
-
         return redirect()
-            ->route(
-                'labels.index'
-            )
+            ->route('labels.index')
             ->with(
                 'success',
                 'Label berhasil dihapus.'
             );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | DETAIL LABEL
+    |--------------------------------------------------------------------------
+    */
+
     public function show(
         LabelPrint $labelPrint,
         BarcodeService $barcode,
         LabelBrandingService $branding
     ): View {
+
         return view(
             'labels.show',
             $this->viewData(
@@ -626,32 +1528,37 @@ class LabelPrintController extends Controller
         );
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | CETAK PDF LABEL
+    |--------------------------------------------------------------------------
+    |
+    | Cetak ulang tidak mengubah saldo stok.
+    |
+    |--------------------------------------------------------------------------
+    */
+
     public function pdf(
         LabelPrint $labelPrint,
         BarcodeService $barcode,
         LabelBrandingService $branding
     ) {
-        /*
-         * Membuka / mencetak ulang PDF
-         * TIDAK mengurangi stock lagi.
-         */
+
         $labelPrint->update([
-            'printed_at' =>
-                now(),
+            'printed_at' => now(),
         ]);
 
         return Pdf::loadView(
             'labels.pdf',
             [
-                'pages' =>
-                    $this->printPages(
-                        collect([
-                            $labelPrint->fresh(),
-                        ]),
-                        [],
-                        $barcode,
-                        $branding
-                    ),
+                'pages' => $this->printPages(
+                    collect([
+                        $labelPrint->fresh(),
+                    ]),
+                    [],
+                    $barcode,
+                    $branding
+                ),
             ]
         )
             ->setPaper([
@@ -663,106 +1570,92 @@ class LabelPrintController extends Controller
             ->stream(
                 'label-'
                 . (
-                    $labelPrint
-                        ->purchase_order_no
-                    ?: $labelPrint
-                        ->uuid
+                    $labelPrint->purchase_order_no
+                    ?: $labelPrint->uuid
                 )
                 . '.pdf'
             );
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | BULK PRINT
+    |--------------------------------------------------------------------------
+    */
 
     public function bulkPdf(
         Request $request,
         BarcodeService $barcode,
         LabelBrandingService $branding
     ) {
-        /*
-        |--------------------------------------------------------------------------
-        | Validation
-        |--------------------------------------------------------------------------
-        */
-
-        $validated =
-            $request->validate([
-                'label_ids' => [
-                    'required',
-                    'array',
-                    'min:1',
-                    'max:100',
-                ],
-
-                'label_ids.*' => [
-                    'integer',
-                    'distinct',
-                    'exists:label_prints,id',
-                ],
-
-                'copies' => [
-                    'nullable',
-                    'array',
-                ],
-
-                'copies.*' => [
-                    'nullable',
-                    'integer',
-                    'min:1',
-                    'max:50',
-                ],
-            ]);
 
         /*
         |--------------------------------------------------------------------------
-        | Label IDs
+        | VALIDASI
         |--------------------------------------------------------------------------
         */
 
-        $ids =
-            collect(
-                $validated[
-                    'label_ids'
-                ]
+        $validated = $request->validate([
+            'label_ids' => [
+                'required',
+                'array',
+                'min:1',
+                'max:100',
+            ],
+
+            'label_ids.*' => [
+                'integer',
+                'distinct',
+                'exists:label_prints,id',
+            ],
+
+            'copies' => [
+                'nullable',
+                'array',
+            ],
+
+            'copies.*' => [
+                'nullable',
+                'integer',
+                'min:1',
+                'max:50',
+            ],
+        ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | LABEL IDS
+        |--------------------------------------------------------------------------
+        */
+
+        $ids = collect($validated['label_ids'])
+            ->map(fn ($id) => (int) $id)
+            ->values();
+
+        /*
+        |--------------------------------------------------------------------------
+        | JUMLAH COPY
+        |--------------------------------------------------------------------------
+        */
+
+        $copies = collect(
+            $validated['copies'] ?? []
+        );
+
+        /*
+        |--------------------------------------------------------------------------
+        | TOTAL HALAMAN
+        |--------------------------------------------------------------------------
+        */
+
+        $totalPages = $ids->sum(
+            fn ($id) => (int) (
+                $copies->get($id, 1)
             )
-                ->map(
-                    fn ($id) =>
-                        (int) $id
-                )
-                ->values();
+        );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Copies
-        |--------------------------------------------------------------------------
-        */
+        if ($totalPages > 300) {
 
-        $copies =
-            collect(
-                $validated[
-                    'copies'
-                ]
-                ?? []
-            );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Total Pages
-        |--------------------------------------------------------------------------
-        */
-
-        $totalPages =
-            $ids->sum(
-                fn ($id) =>
-                    (int) (
-                        $copies->get(
-                            $id,
-                            1
-                        )
-                    )
-            );
-
-        if (
-            $totalPages > 300
-        ) {
             return back()
                 ->withErrors([
                     'label_ids' =>
@@ -773,67 +1666,51 @@ class LabelPrintController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | Load Labels
+        | AMBIL LABEL
         |--------------------------------------------------------------------------
         */
 
-        $labelsById =
-            LabelPrint::with(
-                'product'
+        $labelsById = LabelPrint::with('product')
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        $labels = $ids
+            ->map(
+                fn ($id) => $labelsById->get($id)
             )
-                ->whereIn(
-                    'id',
-                    $ids
-                )
-                ->get()
-                ->keyBy(
-                    'id'
-                );
-
-        $labels =
-            $ids
-                ->map(
-                    fn ($id) =>
-                        $labelsById->get(
-                            $id
-                        )
-                )
-                ->filter();
+            ->filter();
 
         /*
         |--------------------------------------------------------------------------
-        | Mark as Printed
+        | TANDAI SUDAH DICETAK
         |--------------------------------------------------------------------------
         |
-        | Bulk print hanya mengubah status printed.
-        | Tidak mengurangi stock.
+        | Bulk print tidak mengurangi stok kembali.
         |
+        |--------------------------------------------------------------------------
         */
 
-        LabelPrint::whereIn(
-            'id',
-            $ids
-        )->update([
-            'printed_at' =>
-                now(),
-        ]);
+        LabelPrint::whereIn('id', $ids)
+            ->update([
+                'printed_at' => now(),
+            ]);
 
         /*
         |--------------------------------------------------------------------------
-        | Generate PDF
+        | GENERATE PDF
         |--------------------------------------------------------------------------
         */
 
         return Pdf::loadView(
             'labels.pdf',
             [
-                'pages' =>
-                    $this->printPages(
-                        $labels,
-                        $copies,
-                        $barcode,
-                        $branding
-                    ),
+                'pages' => $this->printPages(
+                    $labels,
+                    $copies,
+                    $barcode,
+                    $branding
+                ),
             ]
         )
             ->setPaper([
@@ -844,16 +1721,14 @@ class LabelPrintController extends Controller
             ])
             ->stream(
                 'label-bulk-'
-                . now()->format(
-                    'Ymd-His'
-                )
+                . now()->format('Ymd-His')
                 . '.pdf'
             );
     }
 
     /*
     |--------------------------------------------------------------------------
-    | VIEW DATA
+    | DATA DETAIL LABEL
     |--------------------------------------------------------------------------
     */
 
@@ -862,40 +1737,29 @@ class LabelPrintController extends Controller
         BarcodeService $barcode,
         LabelBrandingService $branding
     ): array {
-        $labelPrint->loadMissing(
-            'product'
-        );
+
+        $labelPrint->loadMissing('product');
 
         return [
-            'label' =>
-                $labelPrint,
+            'label' => $labelPrint,
 
             'partBarcode' =>
                 $barcode->html(
-                    $labelPrint
-                        ->barcode_value
+                    $labelPrint->barcode_value
                 ),
 
             'catalogQrDataUri' =>
                 $barcode->qrDataUri(
-                    $labelPrint
-                        ->product_snapshot[
-                            'catalog_url'
-                        ]
-                    ?? route(
-                        'catalogs.patria'
-                    )
+                    $labelPrint->product_snapshot['catalog_url']
+                    ?? route('catalogs.patria')
                 ),
 
             'logoDataUri' =>
                 $branding->dataUriForPath(
-                    $labelPrint
-                        ->logo_path
+                    $labelPrint->logo_path
                 )
-                ?: $branding
-                    ->publicLabelLogoDataUri()
-                ?: $branding
-                    ->logoDataUri(),
+                ?: $branding->publicLabelLogoDataUri()
+                ?: $branding->logoDataUri(),
         ];
     }
 
@@ -911,64 +1775,57 @@ class LabelPrintController extends Controller
         BarcodeService $barcode,
         LabelBrandingService $branding
     ): array {
-        $copies =
-            collect(
-                $copies
-            );
+
+        $copies = collect($copies);
 
         $pages = [];
 
-        foreach (
-            $labels as $label
-        ) {
-            $label->loadMissing(
-                'product'
+        foreach ($labels as $label) {
+
+            $label->loadMissing('product');
+
+            /*
+            |--------------------------------------------------------------------------
+            | QR CATALOG
+            |--------------------------------------------------------------------------
+            */
+
+            $catalogQrDataUri = $barcode->qrDataUri(
+                $label->product_snapshot['catalog_url']
+                ?? route('catalogs.patria')
             );
 
             /*
-             * QR katalog.
-             */
-            $catalogQrDataUri =
-                $barcode->qrDataUri(
-                    $label
-                        ->product_snapshot[
-                            'catalog_url'
-                        ]
-                    ?? route(
-                        'catalogs.patria'
-                    )
-                );
+            |--------------------------------------------------------------------------
+            | LOGO
+            |--------------------------------------------------------------------------
+            */
+
+            $logoDataUri = $branding->dataUriForPath(
+                $label->logo_path
+            )
+                ?: $branding->publicLabelLogoDataUri()
+                ?: $branding->logoDataUri();
 
             /*
-             * Logo.
-             */
-            $logoDataUri =
-                $branding->dataUriForPath(
-                    $label->logo_path
-                )
-                ?: $branding
-                    ->publicLabelLogoDataUri()
-                ?: $branding
-                    ->logoDataUri();
+            |--------------------------------------------------------------------------
+            | JUMLAH COPY
+            |--------------------------------------------------------------------------
+            |
+            | Jumlah copy tidak memengaruhi stok.
+            |
+            |--------------------------------------------------------------------------
+            */
 
-            /*
-             * Buat halaman sesuai jumlah copy.
-             *
-             * Jumlah copy tidak mempengaruhi stock.
-             */
             foreach (
                 range(
                     1,
-                    (int) $copies->get(
-                        $label->id,
-                        1
-                    )
-                )
-                as $copy
+                    (int) $copies->get($label->id, 1)
+                ) as $copy
             ) {
+
                 $pages[] = [
-                    'label' =>
-                        $label,
+                    'label' => $label,
 
                     'catalogQrDataUri' =>
                         $catalogQrDataUri,
@@ -984,16 +1841,16 @@ class LabelPrintController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | DELETE STORED LABEL LOGO
+    | HAPUS FILE LOGO LABEL
     |--------------------------------------------------------------------------
     */
 
     private function deleteStoredLabelLogo(
         ?string $logoPath
     ): void {
-        if (
-            ! $logoPath
-        ) {
+
+        if (! $logoPath) {
+
             return;
         }
 
@@ -1003,21 +1860,21 @@ class LabelPrintController extends Controller
                 'logos/labels/'
             )
         ) {
+
             return;
         }
 
         if (
-            ! Storage::disk('public')
-                ->exists(
-                    $logoPath
-                )
+            ! Storage::disk('public')->exists(
+                $logoPath
+            )
         ) {
+
             return;
         }
 
-        Storage::disk('public')
-            ->delete(
-                $logoPath
-            );
+        Storage::disk('public')->delete(
+            $logoPath
+        );
     }
 }
