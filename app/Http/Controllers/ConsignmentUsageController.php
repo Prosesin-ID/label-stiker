@@ -8,6 +8,7 @@ use App\Models\ConsignmentUsage;
 use App\Models\Product;
 use App\Models\StockBalance;
 use App\Models\Warehouse;
+use App\Services\ConsignmentUsageExcelService;
 use App\Services\StockService;
 use DomainException;
 use Illuminate\Database\QueryException;
@@ -25,7 +26,7 @@ class ConsignmentUsageController extends Controller
 {
     /*
     |--------------------------------------------------------------------------
-    | FORM PENGGUNAAN PARTS
+    | FORM BERITA ACARA PEMAKAIAN
     |--------------------------------------------------------------------------
     */
 
@@ -33,7 +34,6 @@ class ConsignmentUsageController extends Controller
         Request $request,
         ConsignmentContract $contract
     ): View {
-
         $this->authorizeUsage($request);
 
         abort_unless(
@@ -47,112 +47,50 @@ class ConsignmentUsageController extends Controller
             'items.product',
         ]);
 
-        /*
-        |--------------------------------------------------------------------------
-        | GUDANG CUSTOMER
-        |--------------------------------------------------------------------------
-        */
-
         $warehouses = Warehouse::query()
-
-            ->where(
-                'warehouse_type',
-                'consignment_customer'
-            )
-
-            ->where(
-                'customer_id',
-                $contract->customer_id
-            )
-
+            ->where('warehouse_type', 'consignment_customer')
+            ->where('customer_id', $contract->customer_id)
             ->where('is_active', true)
-
             ->orderBy('name')
-
             ->get();
 
-        /*
-        |--------------------------------------------------------------------------
-        | SALDO AKTUAL PRODUK
-        |--------------------------------------------------------------------------
-        */
-
-        $productIds = $contract->items
-            ->pluck('product_id');
+        $productIds = $contract->items->pluck('product_id');
 
         $balances = StockBalance::query()
-
-            ->whereIn(
-                'warehouse_id',
-                $warehouses->pluck('id')
-            )
-
-            ->whereIn(
-                'product_id',
-                $productIds
-            )
-
+            ->whereIn('warehouse_id', $warehouses->pluck('id'))
+            ->whereIn('product_id', $productIds)
             ->get();
 
         $balancesByWarehouse = [];
 
         foreach ($balances as $balance) {
-
             $balancesByWarehouse
                 [$balance->warehouse_id]
                 [$balance->product_id] =
                     (float) $balance->quantity;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | HISTORI PENGIRIMAN DAN PEMAKAIAN
-        |--------------------------------------------------------------------------
-        */
-
-        $shipmentTotals = DB::table(
-            'consignment_shipments'
-        )
-
+        $shipmentTotals = DB::table('consignment_shipments')
             ->whereIn(
                 'consignment_contract_item_id',
                 $contract->items->pluck('id')
             )
-
             ->selectRaw(
                 'consignment_contract_item_id, SUM(quantity) as total'
             )
+            ->groupBy('consignment_contract_item_id')
+            ->pluck('total', 'consignment_contract_item_id');
 
-            ->groupBy(
-                'consignment_contract_item_id'
-            )
-
-            ->pluck(
-                'total',
-                'consignment_contract_item_id'
-            );
-
-        $usageTotals = DB::table(
-            'consignment_usage_items'
-        )
-
+        $usageTotals = DB::table('consignment_usage_items')
             ->whereIn(
                 'consignment_contract_item_id',
                 $contract->items->pluck('id')
             )
-
             ->selectRaw(
                 'consignment_contract_item_id, SUM(quantity) as total'
             )
-
-            ->groupBy(
-                'consignment_contract_item_id'
-            )
-
-            ->pluck(
-                'total',
-                'consignment_contract_item_id'
-            );
+            ->groupBy('consignment_contract_item_id')
+            ->pluck('total', 'consignment_contract_item_id');
 
         return view(
             'consignment-contracts.usages.create',
@@ -168,23 +106,15 @@ class ConsignmentUsageController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | SIMPAN PENGGUNAAN PARTS
+    | SIMPAN BERITA ACARA PEMAKAIAN
     |--------------------------------------------------------------------------
-    |
-    | Satu Berita Acara dapat memiliki banyak item.
-    |
-    | Seluruh pemakaian dan pengurangan stok
-    | dilakukan dalam satu database transaction.
-    |
-    | Jika salah satu item gagal, seluruh transaksi
-    | dibatalkan.
-    |
     */
 
     public function store(
         Request $request,
         ConsignmentContract $contract,
-        StockService $stockService
+        StockService $stockService,
+        ConsignmentUsageExcelService $excelService
     ): RedirectResponse {
 
         $this->authorizeUsage($request);
@@ -197,195 +127,261 @@ class ConsignmentUsageController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | VALIDASI INPUT
+        | VALIDASI FILE BERITA ACARA
         |--------------------------------------------------------------------------
         */
 
-        $data = $request->validate(
-            [
-
-                'usage_date' => [
-                    'required',
-                    'date',
-                    'before_or_equal:today',
-                    'after_or_equal:'
-                        . $contract->contract_date
-                            ->format('Y-m-d'),
-                ],
-
-                'warehouse_id' => [
-                    'required',
-                    'integer',
-
-                    Rule::exists(
-                        'warehouses',
-                        'id'
-                    )
-
-                        ->where(
-                            'warehouse_type',
-                            'consignment_customer'
-                        )
-
-                        ->where(
-                            'customer_id',
-                            $contract->customer_id
-                        )
-
-                        ->where(
-                            'is_active',
-                            true
-                        )
-
-                        ->whereNull(
-                            'deleted_at'
-                        ),
-                ],
-
-                'reference_number' => [
-                    'nullable',
-                    'string',
-                    'max:150',
-                ],
-
-                'document' => [
-                    'required',
-                    'file',
-                    'mimes:pdf,jpg,jpeg,png',
-                    'max:10240',
-                ],
-
-                'notes' => [
-                    'nullable',
-                    'string',
-                    'max:5000',
-                ],
-
-                'items' => [
-                    'required',
-                    'array',
-                    'min:1',
-                    'max:100',
-                ],
-
-                'items.*.contract_item_id' => [
-                    'required',
-                    'integer',
-                    'distinct',
-
-                    Rule::exists(
-                        'consignment_contract_items',
-                        'id'
-                    )
-
-                        ->where(
-                            'consignment_contract_id',
-                            $contract->id
-                        ),
-                ],
-
-                'items.*.quantity' => [
-                    'nullable',
-                    'numeric',
-                    'min:0',
-                    'max:99999999',
-                    'decimal:0,4',
-                ],
-
-                'confirmed' => [
-                    'accepted',
-                ],
-
+        $request->validate([
+            'document' => [
+                'required',
+                'file',
+                'mimes:pdf,jpg,jpeg,png,xlsx',
+                'max:10240',
             ],
+        ], [
+            'document.required' =>
+                'File Berita Acara wajib diunggah.',
 
-            [
+            'document.mimes' =>
+                'File Berita Acara harus berupa Excel XLSX, PDF, JPG, JPEG atau PNG.',
 
-                'usage_date.required' =>
-                    'Tanggal penggunaan parts wajib diisi.',
+            'document.max' =>
+                'Ukuran file Berita Acara maksimal 10 MB.',
+        ]);
 
-                'usage_date.before_or_equal' =>
-                    'Tanggal penggunaan tidak boleh melebihi hari ini.',
+        $file = $request->file('document');
 
-                'usage_date.after_or_equal' =>
-                    'Tanggal penggunaan tidak boleh sebelum tanggal kontrak.',
-
-                'warehouse_id.required' =>
-                    'Silakan pilih gudang customer.',
-
-                'warehouse_id.exists' =>
-                    'Gudang customer tidak aktif atau tidak sesuai dengan kontrak.',
-
-                'document.required' =>
-                    'File Berita Acara wajib diunggah.',
-
-                'document.mimes' =>
-                    'File Berita Acara harus berupa PDF, JPG, JPEG atau PNG.',
-
-                'document.max' =>
-                    'Ukuran file Berita Acara maksimal 10 MB.',
-
-                'items.required' =>
-                    'Daftar penggunaan parts wajib diisi.',
-
-                'items.*.contract_item_id.distinct' =>
-                    'Item parts tidak boleh duplikat.',
-
-                'items.*.contract_item_id.exists' =>
-                    'Item parts tidak terdaftar pada kontrak ini.',
-
-                'items.*.quantity.min' =>
-                    'Qty penggunaan tidak boleh negatif.',
-
-                'items.*.quantity.decimal' =>
-                    'Qty penggunaan maksimal empat angka desimal.',
-
-                'confirmed.accepted' =>
-                    'Silakan konfirmasi kebenaran data penggunaan parts.',
-
-            ]
+        $extension = strtolower(
+            $file->getClientOriginalExtension()
         );
+
+        $isExcel = $extension === 'xlsx';
 
         /*
         |--------------------------------------------------------------------------
-        | FILTER ITEM YANG DIGUNAKAN
+        | IMPORT DATA OTOMATIS DARI EXCEL
         |--------------------------------------------------------------------------
-        |
-        | Item dengan quantity kosong atau nol
-        | tidak menghasilkan transaksi stok.
-        |
         */
 
-        $usageItems = collect(
-            $data['items']
-        )
+        if ($isExcel) {
+            $request->validate([
+                'document' => ['mimes:xlsx'],
+            ]);
 
-            ->filter(function ($item) {
+            $excelData = $excelService->read(
+                $file,
+                $contract
+            );
 
-                return (float) (
-                    $item['quantity'] ?? 0
-                ) > 0;
+            /*
+            | Data pemakaian Excel menjadi sumber utama.
+            | Data input manual tidak digunakan saat upload Excel.
+            */
 
-            })
+            $request->merge([
+                'usage_date' =>
+                    $excelData['usage_date'],
 
-            ->values();
-
-        if ($usageItems->isEmpty()) {
-
-            throw ValidationException::withMessages([
+                'reference_number' =>
+                    $excelData['reference_number'],
 
                 'items' =>
-                    'Isi Qty Terpakai lebih dari nol pada minimal satu item parts.',
+                    $excelData['items'],
+            ]);
 
+        } else {
+            /*
+            | Pertahankan mekanisme Berita Acara manual.
+            */
+
+            $request->validate([
+                'document' => [
+                    'mimes:pdf,jpg,jpeg,png',
+                ],
+            ]);
+
+            if (
+                !in_array(
+                    $extension,
+                    ['pdf', 'jpg', 'jpeg', 'png'],
+                    true
+                )
+            ) {
+                throw ValidationException::withMessages([
+                    'document' =>
+                        'Ekstensi file Berita Acara tidak valid.',
+                ]);
+            }
+        }
+
+        $referenceNumber = $request->input(
+            'reference_number'
+        );
+
+        if (is_string($referenceNumber)) {
+            $request->merge([
+                'reference_number' =>
+                    trim($referenceNumber),
             ]);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | PEMERIKSAAN DUPLIKASI BERITA ACARA
+        | VALIDASI DATA PEMAKAIAN
         |--------------------------------------------------------------------------
         */
 
-        $file = $request->file('document');
+        $data = $request->validate([
+            'usage_date' => [
+                'required',
+                'date',
+                'before_or_equal:today',
+                'after_or_equal:' .
+                    $contract->contract_date->format('Y-m-d'),
+            ],
+
+            'warehouse_id' => [
+                'required',
+                'integer',
+
+                Rule::exists('warehouses', 'id')
+                    ->where(
+                        'warehouse_type',
+                        'consignment_customer'
+                    )
+                    ->where(
+                        'customer_id',
+                        $contract->customer_id
+                    )
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
+            ],
+
+            'reference_number' => [
+                $isExcel ? 'required' : 'nullable',
+                'string',
+                'max:150',
+            ],
+
+            'document' => [
+                'required',
+                'file',
+                'mimes:pdf,jpg,jpeg,png,xlsx',
+                'max:10240',
+            ],
+
+            'notes' => [
+                'nullable',
+                'string',
+                'max:5000',
+            ],
+
+            'items' => [
+                'required',
+                'array',
+                'min:1',
+                'max:100',
+            ],
+
+            'items.*.contract_item_id' => [
+                'required',
+                'integer',
+                'distinct',
+
+                Rule::exists(
+                    'consignment_contract_items',
+                    'id'
+                )->where(
+                    'consignment_contract_id',
+                    $contract->id
+                ),
+            ],
+
+            'items.*.quantity' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'max:99999999',
+                'decimal:0,4',
+            ],
+
+            'confirmed' => [
+                'accepted',
+            ],
+
+        ], [
+            'usage_date.required' =>
+                'Tanggal penggunaan parts wajib diisi.',
+
+            'usage_date.before_or_equal' =>
+                'Tanggal penggunaan tidak boleh melebihi hari ini.',
+
+            'usage_date.after_or_equal' =>
+                'Tanggal penggunaan tidak boleh sebelum tanggal kontrak.',
+
+            'warehouse_id.required' =>
+                'Silakan pilih gudang customer.',
+
+            'warehouse_id.exists' =>
+                'Gudang customer tidak aktif atau tidak sesuai dengan kontrak.',
+
+            'reference_number.required' =>
+                'Nomor Berita Acara wajib tersedia pada file Excel.',
+
+            'document.required' =>
+                'File Berita Acara wajib diunggah.',
+
+            'document.mimes' =>
+                'File harus berupa Excel XLSX, PDF, JPG, JPEG atau PNG.',
+
+            'document.max' =>
+                'Ukuran file maksimal 10 MB.',
+
+            'items.required' =>
+                'Daftar penggunaan parts wajib diisi.',
+
+            'items.*.contract_item_id.distinct' =>
+                'Item parts tidak boleh duplikat.',
+
+            'items.*.contract_item_id.exists' =>
+                'Item parts tidak terdaftar pada kontrak ini.',
+
+            'items.*.quantity.min' =>
+                'Qty penggunaan tidak boleh negatif.',
+
+            'items.*.quantity.decimal' =>
+                'Qty penggunaan maksimal empat angka desimal.',
+
+            'confirmed.accepted' =>
+                'Silakan konfirmasi kebenaran data penggunaan parts.',
+        ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | AMBIL ITEM YANG MEMILIKI PEMAKAIAN
+        |--------------------------------------------------------------------------
+        */
+
+        $usageItems = collect($data['items'])
+            ->filter(function ($item) {
+                return (float) (
+                    $item['quantity'] ?? 0
+                ) > 0;
+            })
+            ->values();
+
+        if ($usageItems->isEmpty()) {
+            throw ValidationException::withMessages([
+                'items' =>
+                    'Isi Qty Terpakai lebih dari nol pada minimal satu item parts.',
+            ]);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | CEK DUPLIKASI FILE DAN NOMOR BERITA ACARA
+        |--------------------------------------------------------------------------
+        */
 
         $documentHash = hash_file(
             'sha256',
@@ -393,46 +389,33 @@ class ConsignmentUsageController extends Controller
         );
 
         if ($documentHash === false) {
-
             throw ValidationException::withMessages([
-
                 'document' =>
                     'File Berita Acara tidak dapat dibaca.',
-
             ]);
         }
 
-        $documentExists = ConsignmentUsage::query()
+        $referenceNumber = trim(
+            (string) ($data['reference_number'] ?? '')
+        );
 
-            ->where(
-                'consignment_contract_id',
-                $contract->id
+        if (
+            $this->documentAlreadyExists(
+                $contract->id,
+                $documentHash,
+                $referenceNumber
             )
-
-            ->where(
-                'document_hash',
-                $documentHash
-            )
-
-            ->exists();
-
-        if ($documentExists) {
-
+        ) {
             throw ValidationException::withMessages([
-
                 'document' =>
-                    'File Berita Acara ini sudah pernah dicatat pada kontrak tersebut.',
-
+                    'File atau nomor Berita Acara ini sudah pernah dicatat pada kontrak tersebut.',
             ]);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | SIMPAN DOKUMEN BERITA ACARA
+        | SIMPAN FILE BERITA ACARA
         |--------------------------------------------------------------------------
-        |
-        | Menggunakan penyimpanan nonpublik.
-        |
         */
 
         $documentName = mb_substr(
@@ -446,520 +429,335 @@ class ConsignmentUsageController extends Controller
             'local'
         );
 
-        if (! $documentPath) {
-
+        if (!$documentPath) {
             return back()
-
                 ->withErrors([
-
                     'document' =>
                         'File Berita Acara gagal disimpan.',
-
                 ])
-
                 ->withInput();
         }
 
         /*
         |--------------------------------------------------------------------------
-        | DATABASE TRANSACTION
+        | TRANSAKSI DATABASE
         |--------------------------------------------------------------------------
         */
 
         try {
 
-            DB::transaction(
+            DB::transaction(function () use (
+                $request,
+                $contract,
+                $data,
+                $usageItems,
+                $documentHash,
+                $documentName,
+                $documentPath,
+                $referenceNumber,
+                $stockService
+            ) {
 
-                function () use (
-                    $request,
-                    $contract,
-                    $data,
-                    $usageItems,
-                    $documentHash,
-                    $documentName,
-                    $documentPath,
-                    $stockService
+                /*
+                |--------------------------------------------------------------------------
+                | KUNCI KONTRAK
+                |--------------------------------------------------------------------------
+                */
+
+                $lockedContract = ConsignmentContract::query()
+                    ->whereKey($contract->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (!$lockedContract->isActive()) {
+                    throw new DomainException(
+                        'Kontrak Consignment sudah tidak aktif.'
+                    );
+                }
+
+                if (
+                    \Illuminate\Support\Carbon::parse(
+                        $data['usage_date']
+                    )->toDateString()
+                    < $lockedContract->contract_date->toDateString()
                 ) {
+                    throw new DomainException(
+                        'Tanggal pemakaian tidak boleh sebelum tanggal kontrak.'
+                    );
+                }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | KUNCI DATA KONTRAK
-                    |--------------------------------------------------------------------------
-                    */
+                /*
+                |--------------------------------------------------------------------------
+                | CEK DUPLIKASI DALAM TRANSAKSI
+                |--------------------------------------------------------------------------
+                */
 
-                    $lockedContract =
-                        ConsignmentContract::query()
+                if (
+                    $this->documentAlreadyExists(
+                        $lockedContract->id,
+                        $documentHash,
+                        $referenceNumber,
+                        true
+                    )
+                ) {
+                    throw new DomainException(
+                        'File atau nomor Berita Acara ini sudah pernah dicatat.'
+                    );
+                }
 
-                            ->whereKey(
-                                $contract->id
-                            )
+                /*
+                |--------------------------------------------------------------------------
+                | VALIDASI GUDANG CUSTOMER
+                |--------------------------------------------------------------------------
+                */
 
-                            ->lockForUpdate()
+                $warehouse = Warehouse::query()
+                    ->whereKey($data['warehouse_id'])
+                    ->where(
+                        'warehouse_type',
+                        'consignment_customer'
+                    )
+                    ->where(
+                        'customer_id',
+                        $lockedContract->customer_id
+                    )
+                    ->where('is_active', true)
+                    ->lockForUpdate()
+                    ->first();
 
-                            ->firstOrFail();
+                if (!$warehouse) {
+                    throw new DomainException(
+                        'Gudang customer tidak aktif atau tidak sesuai dengan kontrak.'
+                    );
+                }
 
-                    if (! $lockedContract->isActive()) {
+                /*
+                |--------------------------------------------------------------------------
+                | VALIDASI ITEM KONTRAK
+                |--------------------------------------------------------------------------
+                */
 
-                        throw new DomainException(
-                            'Kontrak Consignment sudah tidak aktif.'
-                        );
-                    }
+                $contractItems = $lockedContract->items()
+                    ->whereIn(
+                        'id',
+                        $usageItems->pluck('contract_item_id')
+                    )
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | VALIDASI ULANG DUPLIKASI DOKUMEN
-                    |--------------------------------------------------------------------------
-                    */
+                if (
+                    $contractItems->count()
+                    !== $usageItems->count()
+                ) {
+                    throw new DomainException(
+                        'Terdapat item parts yang tidak sesuai dengan kontrak.'
+                    );
+                }
 
-                    $documentExists =
-                        ConsignmentUsage::query()
+                $preparedItems = [];
 
-                            ->where(
-                                'consignment_contract_id',
-                                $lockedContract->id
-                            )
+                $sortedItems = $usageItems
+                    ->sortBy(function ($item) use ($contractItems) {
+                        return $contractItems->get(
+                            (int) $item['contract_item_id']
+                        )->product_id;
+                    })
+                    ->values();
 
-                            ->where(
-                                'document_hash',
-                                $documentHash
-                            )
+                /*
+                |--------------------------------------------------------------------------
+                | VALIDASI SALDO STOCK CUSTOMER
+                |--------------------------------------------------------------------------
+                */
 
-                            ->exists();
+                foreach ($sortedItems as $item) {
 
-                    if ($documentExists) {
+                    $contractItem = $contractItems->get(
+                        (int) $item['contract_item_id']
+                    );
 
-                        throw new DomainException(
-                            'Berita Acara ini sudah pernah dicatat.'
-                        );
-                    }
+                    $quantity = round(
+                        (float) $item['quantity'],
+                        4
+                    );
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | VALIDASI ULANG GUDANG CUSTOMER
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $warehouse = Warehouse::query()
-
-                        ->whereKey(
-                            $data['warehouse_id']
-                        )
-
-                        ->where(
-                            'warehouse_type',
-                            'consignment_customer'
-                        )
-
-                        ->where(
-                            'customer_id',
-                            $lockedContract->customer_id
-                        )
-
+                    $product = Product::query()
+                        ->whereKey($contractItem->product_id)
                         ->where('is_active', true)
-
+                        ->where('track_inventory', true)
                         ->lockForUpdate()
-
                         ->first();
 
-                    if (! $warehouse) {
-
+                    if (!$product) {
                         throw new DomainException(
-                            'Gudang customer tidak aktif atau tidak sesuai dengan kontrak.'
+                            "Produk {$contractItem->part_number} "
+                            . 'tidak aktif atau tidak menggunakan tracking inventory.'
                         );
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | AMBIL ITEM KONTRAK
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $contractItems = $lockedContract
-
-                        ->items()
-
-                        ->whereIn(
-                            'id',
-                            $usageItems->pluck(
-                                'contract_item_id'
-                            )
-                        )
-
-                        ->orderBy('id')
-
+                    $balance = StockBalance::query()
+                        ->where('product_id', $product->id)
+                        ->where('warehouse_id', $warehouse->id)
                         ->lockForUpdate()
+                        ->first();
 
-                        ->get()
-
-                        ->keyBy('id');
+                    $availableQuantity = round(
+                        (float) ($balance?->quantity ?? 0),
+                        4
+                    );
 
                     if (
-                        $contractItems->count()
-                            !== $usageItems->count()
+                        $quantity <= 0
+                        || $quantity > $availableQuantity
                     ) {
-
                         throw new DomainException(
-                            'Terdapat item parts yang tidak sesuai dengan kontrak.'
+                            "Stok {$product->sku} "
+                            . "di gudang {$warehouse->code} "
+                            . 'tidak mencukupi. '
+                            . 'Saldo tersedia: '
+                            . $this->formatQty($availableQuantity)
+                            . '. Qty pemakaian: '
+                            . $this->formatQty($quantity)
+                            . '.'
                         );
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | SIAPKAN DETAIL TRANSAKSI
-                    |--------------------------------------------------------------------------
-                    */
+                    $averageCost = (float) (
+                        $balance?->average_cost ?? 0
+                    );
 
-                    $preparedItems = [];
+                    $preparedItems[] = [
+                        'contract_item' => $contractItem,
+                        'product' => $product,
+                        'quantity' => $quantity,
+                        'average_cost' => $averageCost,
+                    ];
+                }
 
-                    $sortedItems = $usageItems
+                /*
+                |--------------------------------------------------------------------------
+                | SIMPAN HEADER BERITA ACARA
+                |--------------------------------------------------------------------------
+                */
 
-                        ->sortBy(
-                            function ($item) use (
-                                $contractItems
-                            ) {
+                $usage = ConsignmentUsage::create([
+                    'consignment_contract_id' =>
+                        $lockedContract->id,
 
-                                return $contractItems->get(
-                                    (int) $item['contract_item_id']
-                                )->product_id;
-                            }
-                        )
+                    'warehouse_id' =>
+                        $warehouse->id,
 
-                        ->values();
+                    'usage_date' =>
+                        $data['usage_date'],
 
-                    foreach ($sortedItems as $item) {
+                    'reference_number' =>
+                        $referenceNumber !== ''
+                            ? $referenceNumber
+                            : null,
 
-                        $contractItem =
-                            $contractItems->get(
+                    'document_path' =>
+                        $documentPath,
 
-                                (int) $item[
-                                    'contract_item_id'
-                                ]
+                    'document_name' =>
+                        $documentName,
 
-                            );
+                    'document_hash' =>
+                        $documentHash,
 
-                        $quantity = round(
+                    'notes' =>
+                        $data['notes'] ?? null,
 
-                            (float) $item['quantity'],
+                    'created_by' =>
+                        $request->user()->id,
+                ]);
 
-                            4
-                        );
+                /*
+                |--------------------------------------------------------------------------
+                | SIMPAN ITEM DAN KURANGI SALDO CUSTOMER
+                |--------------------------------------------------------------------------
+                */
 
-                        /*
-                        |--------------------------------------------------------------------------
-                        | VALIDASI PRODUK
-                        |--------------------------------------------------------------------------
-                        */
+                foreach ($preparedItems as $prepared) {
 
-                        $product = Product::query()
+                    $contractItem =
+                        $prepared['contract_item'];
 
-                            ->whereKey(
-                                $contractItem->product_id
-                            )
+                    $product =
+                        $prepared['product'];
 
-                            ->where(
-                                'is_active',
-                                true
-                            )
+                    $quantity =
+                        $prepared['quantity'];
 
-                            ->where(
-                                'track_inventory',
-                                true
-                            )
+                    $averageCost =
+                        $prepared['average_cost'];
 
-                            ->lockForUpdate()
+                    $usageItem = $usage->items()->create([
+                        'consignment_contract_item_id' =>
+                            $contractItem->id,
 
-                            ->first();
-
-                        if (! $product) {
-
-                            throw new DomainException(
-
-                                "Produk {$contractItem->part_number} "
-
-                                . 'tidak aktif atau tidak menggunakan tracking inventory.'
-
-                            );
-                        }
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | KUNCI DAN PERIKSA SALDO STOK
-                        |--------------------------------------------------------------------------
-                        */
-
-                        $balance = StockBalance::query()
-
-                            ->where(
-                                'product_id',
-                                $product->id
-                            )
-
-                            ->where(
-                                'warehouse_id',
-                                $warehouse->id
-                            )
-
-                            ->lockForUpdate()
-
-                            ->first();
-
-                        $availableQuantity =
-                            round(
-
-                                (float) (
-                                    $balance?->quantity ?? 0
-                                ),
-
-                                4
-                            );
-
-                        if (
-                            $quantity <= 0
-
-                            ||
-
-                            $quantity > $availableQuantity
-                        ) {
-
-                            throw new DomainException(
-
-                                "Stok {$product->sku} "
-
-                                . "di gudang {$warehouse->code} "
-
-                                . 'tidak mencukupi. '
-
-                                . 'Saldo tersedia: '
-
-                                . $this->formatQty(
-                                    $availableQuantity
-                                )
-
-                                . '. Qty pemakaian: '
-
-                                . $this->formatQty(
-                                    $quantity
-                                )
-
-                                . '.'
-
-                            );
-                        }
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | HARGA POKOK PERSEDIAAN
-                        |--------------------------------------------------------------------------
-                        */
-
-                        $averageCost = (float) (
-                            $balance?->average_cost ?? 0
-                        );
-
-                        $preparedItems[] = [
-
-                            'contract_item' =>
-                                $contractItem,
-
-                            'product' =>
-                                $product,
-
-                            'quantity' =>
-                                $quantity,
-
-                            'average_cost' =>
-                                $averageCost,
-
-                        ];
-                    }
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | SIMPAN HEADER BERITA ACARA
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $usage = ConsignmentUsage::create([
-
-                        'consignment_contract_id' =>
-                            $lockedContract->id,
-
-                        'warehouse_id' =>
-                            $warehouse->id,
-
-                        'usage_date' =>
-                            $data['usage_date'],
-
-                        'reference_number' =>
-                            $data['reference_number'] ?? null,
-
-                        'document_path' =>
-                            $documentPath,
-
-                        'document_name' =>
-                            $documentName,
-
-                        'document_hash' =>
-                            $documentHash,
-
-                        'notes' =>
-                            $data['notes'] ?? null,
-
-                        'created_by' =>
-                            $request->user()->id,
-
+                        'quantity' =>
+                            $quantity,
                     ]);
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | SIMPAN DETAIL DAN KURANGI STOK
-                    |--------------------------------------------------------------------------
-                    */
-
-                    foreach (
-                        $preparedItems as $prepared
-                    ) {
-
-                        $contractItem =
-                            $prepared['contract_item'];
-
-                        $product =
-                            $prepared['product'];
-
-                        $quantity =
-                            $prepared['quantity'];
-
-                        $averageCost =
-                            $prepared['average_cost'];
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | DETAIL BERITA ACARA
-                        |--------------------------------------------------------------------------
-                        */
-
-                        $usageItem =
-                            $usage->items()->create([
-
-                                'consignment_contract_item_id' =>
-                                    $contractItem->id,
-
-                                'quantity' =>
-                                    $quantity,
-
-                            ]);
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | CATATAN STOCK MOVEMENT
-                        |--------------------------------------------------------------------------
-                        */
-
-                        $movementNotes =
-
-                            'Consignment Usage'
-
-                            . ' | Kontrak: '
-
-                            . $lockedContract->contract_number
-
-                            . ' | BA: '
-
-                            . (
-                                $usage->reference_number
-                                ?: $usage->uuid
-                            );
-
-                        /*
-                        |--------------------------------------------------------------------------
-                        | TRANSAKSI STOCK OUT
-                        |--------------------------------------------------------------------------
-                        |
-                        | Menggunakan StockService lama.
-                        |
-                        | Tidak memerlukan label barcode.
-                        | Tidak membuat Delivery Order.
-                        |
-                        */
-
-                        $stockService->post(
-
-                            $product,
-
-                            $warehouse,
-
-                            -$quantity,
-
-                            StockMovementType::StockOut,
-
-                            $averageCost,
-
-                            reference: $usageItem,
-
-                            postedBy: $request->user()->id,
-
-                            notes: mb_substr(
-                                $movementNotes,
-                                0,
-                                300
-                            ),
-
+                    $movementNotes =
+                        'Consignment Usage'
+                        . ' | Kontrak: '
+                        . $lockedContract->contract_number
+                        . ' | BA: '
+                        . (
+                            $usage->reference_number
+                            ?: $usage->uuid
                         );
-                    }
-                },
 
-                3
-            );
+                    $stockService->post(
+                        $product,
+                        $warehouse,
+                        -$quantity,
+                        StockMovementType::StockOut,
+                        $averageCost,
+
+                        reference: $usageItem,
+
+                        postedBy: $request->user()->id,
+
+                        notes: mb_substr(
+                            $movementNotes,
+                            0,
+                            300
+                        ),
+                    );
+                }
+
+            }, 3);
 
         } catch (DomainException $exception) {
 
-            Storage::disk('local')->delete(
-                $documentPath
-            );
+            Storage::disk('local')->delete($documentPath);
 
             return back()
-
                 ->withErrors([
-
-                    'items' =>
-                        $exception->getMessage(),
-
+                    'items' => $exception->getMessage(),
                 ])
-
                 ->withInput();
 
         } catch (QueryException $exception) {
 
-            Storage::disk('local')->delete(
-                $documentPath
-            );
+            Storage::disk('local')->delete($documentPath);
 
-            $duplicateDocument =
-                ConsignmentUsage::query()
-
-                    ->where(
-                        'consignment_contract_id',
-                        $contract->id
-                    )
-
-                    ->where(
-                        'document_hash',
-                        $documentHash
-                    )
-
-                    ->exists();
-
-            if ($duplicateDocument) {
-
+            if (
+                $this->documentAlreadyExists(
+                    $contract->id,
+                    $documentHash,
+                    $referenceNumber
+                )
+            ) {
                 return back()
-
                     ->withErrors([
-
                         'document' =>
-                            'Berita Acara ini sudah pernah dicatat.',
-
+                            'File atau nomor Berita Acara ini sudah pernah dicatat.',
                     ])
-
                     ->withInput();
             }
 
@@ -967,37 +765,78 @@ class ConsignmentUsageController extends Controller
 
         } catch (Throwable $exception) {
 
-            Storage::disk('local')->delete(
-                $documentPath
-            );
+            Storage::disk('local')->delete($documentPath);
 
             throw $exception;
         }
 
         /*
         |--------------------------------------------------------------------------
-        | TRANSAKSI BERHASIL
+        | PESAN BERHASIL
         |--------------------------------------------------------------------------
         */
 
-        return redirect()
+        $message = $isExcel
 
+            ? 'Berita Acara Excel berhasil diproses. '
+                . $usageItems->count()
+                . ' item pemakaian berhasil dicatat. '
+                . 'Saldo stok customer telah dikurangi.'
+
+            : 'Berita Acara Pemakaian berhasil disimpan. '
+                . 'Saldo stok customer telah dikurangi sesuai Qty Terpakai.';
+
+        return redirect()
             ->route(
                 'consignment-contracts.show',
                 $contract
             )
+            ->with('success', $message);
+    }
 
-            ->with(
+    /*
+    |--------------------------------------------------------------------------
+    | CEGAH DUPLIKASI BERITA ACARA
+    |--------------------------------------------------------------------------
+    */
 
-                'success',
+    private function documentAlreadyExists(
+        int $contractId,
+        string $documentHash,
+        string $referenceNumber = '',
+        bool $lock = false
+    ): bool {
 
-                'Berita Acara Pemakaian berhasil disimpan. '
+        $query = ConsignmentUsage::query()
+            ->where(
+                'consignment_contract_id',
+                $contractId
+            )
+            ->where(function ($query) use (
+                $documentHash,
+                $referenceNumber
+            ) {
 
-                . 'Saldo stok customer telah dikurangi '
+                $query->where(
+                    'document_hash',
+                    $documentHash
+                );
 
-                . 'sesuai Qty Terpakai.'
+                if ($referenceNumber !== '') {
+                    $query->orWhereRaw(
+                        'LOWER(TRIM(reference_number)) = ?',
+                        [mb_strtolower($referenceNumber)]
+                    );
+                }
+            });
 
-            );
+        if ($lock) {
+            return $query
+                ->lockForUpdate()
+                ->first(['id']) !== null;
+        }
+
+        return $query->exists();
     }
 
     /*
@@ -1012,74 +851,50 @@ class ConsignmentUsageController extends Controller
         ConsignmentUsage $usage
     ): StreamedResponse {
 
+        $user = $request->user();
+
         abort_unless(
-
-            $request->user()->canAccess(
-                'inventory.manage'
-            ),
-
-            403
+            $user->canAccess('consignment.view')
+            || $user->canAccess('consignment.manage'),
+            403,
+            'Anda tidak memiliki izin untuk mengunduh Berita Acara.'
         );
 
-        /*
-        |--------------------------------------------------------------------------
-        | PASTIKAN BERITA ACARA MILIK KONTRAK
-        |--------------------------------------------------------------------------
-        */
-
         abort_unless(
-
             (int) $usage->consignment_contract_id
-
                 === (int) $contract->id,
-
             404
         );
 
-        $documentPath =
-            $usage->document_path;
+        $documentPath = $usage->document_path;
 
         abort_unless(
-
             is_string($documentPath)
-
             && str_starts_with(
                 $documentPath,
                 'consignment/usages/'
             )
-
-            && Storage::disk('local')->exists(
-                $documentPath
-            ),
-
+            && Storage::disk('local')->exists($documentPath),
             404,
-
             'Dokumen Berita Acara tidak ditemukan.'
         );
 
         $downloadName = str_replace(
-
             ["\r", "\n", '/', '\\'],
-
             '_',
-
             $usage->document_name
                 ?: 'berita-acara-pemakaian'
-
         );
 
         return Storage::disk('local')->download(
-
             $documentPath,
-
             $downloadName
-
         );
     }
 
     /*
     |--------------------------------------------------------------------------
-    | PEMERIKSAAN PERMISSION
+    | VALIDASI HAK AKSES
     |--------------------------------------------------------------------------
     */
 
@@ -1087,20 +902,12 @@ class ConsignmentUsageController extends Controller
         Request $request
     ): void {
 
+        $user = $request->user();
+
         abort_unless(
-
-            $request->user()->canAccess(
-                'inventory.manage'
-            )
-
-            &&
-
-            $request->user()->canAccess(
-                'inventory.stock_out'
-            ),
-
+            $user->canAccess('consignment.manage')
+            && $user->canAccess('consignment.stock_out'),
             403,
-
             'Anda tidak memiliki izin untuk mencatat penggunaan parts.'
         );
     }
@@ -1116,19 +923,15 @@ class ConsignmentUsageController extends Controller
     ): string {
 
         return rtrim(
-
             rtrim(
-
                 number_format(
                     $quantity,
                     4,
                     ',',
                     '.'
                 ),
-
                 '0'
             ),
-
             ','
         );
     }

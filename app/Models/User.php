@@ -16,11 +16,6 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, SoftDeletes;
 
-    /**
-     * The attributes that are mass assignable.
-     *
-     * @var list<string>
-     */
     protected $fillable = [
         'name',
         'email',
@@ -31,21 +26,11 @@ class User extends Authenticatable
         'is_active',
     ];
 
-    /**
-     * The attributes that should be hidden for serialization.
-     *
-     * @var list<string>
-     */
     protected $hidden = [
         'password',
         'remember_token',
     ];
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected function casts(): array
     {
         return [
@@ -57,18 +42,38 @@ class User extends Authenticatable
 
     public function labelPrints(): HasMany
     {
-        return $this->hasMany(LabelPrint::class, 'created_by');
+        return $this->hasMany(
+            LabelPrint::class,
+            'created_by'
+        );
     }
 
     public function accessRole(): BelongsTo
     {
-        return $this->belongsTo(Role::class, 'role_id');
+        return $this->belongsTo(
+            Role::class,
+            'role_id'
+        );
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | SUPER ADMIN
+    |--------------------------------------------------------------------------
+    */
 
     public function isSuperAdmin(): bool
     {
-        return $this->role === 'admin' || $this->role === 'super_admin' || (bool) $this->accessRole?->is_super_admin;
+        return $this->role === 'admin'
+            || $this->role === 'super_admin'
+            || (bool) $this->accessRole?->is_super_admin;
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PEMERIKSAAN HAK AKSES
+    |--------------------------------------------------------------------------
+    */
 
     public function canAccess(string $permission): bool
     {
@@ -76,8 +81,17 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->accessRole?->permissions()->where('slug', $permission)->exists() ?? false;
+        return $this->accessRole
+            ?->permissions()
+            ->where('slug', $permission)
+            ->exists() ?? false;
     }
+
+    /*
+    |--------------------------------------------------------------------------
+    | HALAMAN TUJUAN SETELAH LOGIN
+    |--------------------------------------------------------------------------
+    */
 
     public function homePath(): string
     {
@@ -89,6 +103,53 @@ class User extends Authenticatable
             'dashboard.view' => '/dashboard',
             'inventory.stock_in' => '/stock-masuk',
             'inventory.stock_out' => '/stock-keluar',
+        ] as $permission => $path) {
+
+            if ($this->canAccess($permission)) {
+                return $path;
+            }
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HALAMAN TUJUAN CONSIGNMENT
+        |--------------------------------------------------------------------------
+        */
+
+        if ($this->canAccess('consignment.stock_in')) {
+            return route(
+                'consignment.stock.in.create',
+                [],
+                false
+            );
+        }
+
+        if ($this->canAccess('consignment.stock_out')) {
+            return route(
+                'consignment.stock.out.create',
+                [],
+                false
+            );
+        }
+
+        if (
+            $this->canAccess('consignment.view')
+            || $this->canAccess('consignment.manage')
+        ) {
+            return route(
+                'consignment-customer.index',
+                [],
+                false
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HALAMAN TUJUAN MODUL LAINNYA
+        |--------------------------------------------------------------------------
+        */
+
+        foreach ([
             'labels.create' => '/labels/create',
             'labels.view' => '/labels',
             'delivery_orders.create' => '/delivery-orders/create',
@@ -97,6 +158,7 @@ class User extends Authenticatable
             'inventory.manage' => '/warehouses',
             'branding.manage' => '/settings',
         ] as $permission => $path) {
+
             if ($this->canAccess($permission)) {
                 return $path;
             }

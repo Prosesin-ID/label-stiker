@@ -53,6 +53,66 @@ class MasterStockController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | VALIDASI HAK AKSES LAPORAN
+    |--------------------------------------------------------------------------
+    |
+    | Stock Normal       : inventory.manage
+    | Stock Consignment  : consignment.view
+    | Semua Stok         : kedua permission
+    |
+    | Berlaku untuk tampilan laporan dan penerbitan
+    | nomor dokumen.
+    |
+    */
+
+    private function resolveReportType(
+        Request $request,
+        ?string $requestedReport
+    ): string {
+        $user = $request->user();
+
+        $canViewNormal = $user->canAccess(
+            'inventory.manage'
+        );
+
+        $canViewConsignment = $user->canAccess(
+            'consignment.view'
+        );
+
+        abort_unless(
+            $canViewNormal || $canViewConsignment,
+            403,
+            'Anda tidak memiliki hak akses laporan persediaan.'
+        );
+
+        if ($requestedReport === null) {
+            if ($canViewNormal && $canViewConsignment) {
+                $requestedReport = 'all';
+            } elseif ($canViewNormal) {
+                $requestedReport = 'normal';
+            } else {
+                $requestedReport = 'consignment_waf';
+            }
+        }
+
+        $allowed = match ($requestedReport) {
+            'all' => $canViewNormal && $canViewConsignment,
+            'normal' => $canViewNormal,
+            'consignment_waf' => $canViewConsignment,
+            default => false,
+        };
+
+        abort_unless(
+            $allowed,
+            403,
+            'Anda tidak memiliki hak akses untuk laporan ini.'
+        );
+
+        return $requestedReport;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | LAPORAN PERSEDIAAN
     |--------------------------------------------------------------------------
     */
@@ -97,11 +157,14 @@ class MasterStockController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | JENIS LAPORAN AKTIF
+        | JENIS LAPORAN AKTIF DAN HAK AKSES
         |--------------------------------------------------------------------------
         */
 
-        $reportType = $validated['report'] ?? 'all';
+        $reportType = $this->resolveReportType(
+            $request,
+            $validated['report'] ?? null
+        );
 
         $reportConfig = $reportTypes[$reportType];
 
@@ -508,7 +571,16 @@ class MasterStockController extends Controller
             ],
         ]);
 
-        $reportType = $validated['report'] ?? 'all';
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI HAK AKSES PENERBITAN NOMOR DOKUMEN
+        |--------------------------------------------------------------------------
+        */
+
+        $reportType = $this->resolveReportType(
+            $request,
+            $validated['report'] ?? null
+        );
 
         $reportConfig = $reportTypes[$reportType];
 

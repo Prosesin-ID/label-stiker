@@ -1,8 +1,20 @@
-
 @php
     $isIn = $direction === 'in';
+    $isConsignment = $isConsignment ?? false;
+
     $title = $isIn ? 'Stock Masuk' : 'Stock Keluar';
-    $routeName = $isIn ? 'stock.in.store' : 'stock.out.store';
+
+    if ($isConsignment) {
+        $title .= ' Consignment';
+
+        $routeName = $isIn
+            ? 'consignment.stock.in.store'
+            : 'consignment.stock.out.store';
+    } else {
+        $routeName = $isIn
+            ? 'stock.in.store'
+            : 'stock.out.store';
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -37,7 +49,7 @@
 @extends('layouts.app')
 
 @section('title', $title)
-@section('eyebrow', 'GUDANG')
+@section('eyebrow', $isConsignment ? 'CONSIGNMENT WAF' : 'GUDANG')
 @section('heading', $title)
 
 @section('content')
@@ -57,9 +69,15 @@
                 </p>
 
                 <h3>
-                    {{ $isIn
-                        ? 'Catat barang masuk gudang'
-                        : 'Catat barang keluar gudang' }}
+                    @if($isConsignment)
+                        {{ $isIn
+                            ? 'Catat barang masuk gudang Consignment WAF'
+                            : 'Catat barang keluar gudang Consignment WAF' }}
+                    @else
+                        {{ $isIn
+                            ? 'Catat barang masuk gudang'
+                            : 'Catat barang keluar gudang' }}
+                    @endif
                 </h3>
             </div>
 
@@ -111,7 +129,9 @@
 
                 <div class="field">
                     <label for="warehouse_id">
-                        Gudang <b>*</b>
+                        {{ $isConsignment
+                            ? 'Gudang Consignment WAF'
+                            : 'Gudang' }} <b>*</b>
                     </label>
 
                     <select
@@ -119,7 +139,11 @@
                         name="warehouse_id"
                         required
                     >
-                        <option value="">Pilih gudang</option>
+                        <option value="">
+                            {{ $isConsignment
+                                ? 'Pilih gudang Consignment WAF'
+                                : 'Pilih gudang' }}
+                        </option>
 
                         @foreach($warehouses as $warehouse)
                             <option
@@ -135,7 +159,9 @@
 
                     @if($warehouses->isEmpty())
                         <small class="input-hint">
-                            Belum ada gudang aktif.
+                            {{ $isConsignment
+                                ? 'Belum ada gudang Consignment WAF aktif.'
+                                : 'Belum ada gudang aktif.' }}
 
                             @if(auth()->user()->canAccess('inventory.manage'))
                                 <a href="{{ route('warehouses.index') }}">
@@ -205,9 +231,15 @@
                 type="submit"
                 @disabled($warehouses->isEmpty() || $products->isEmpty())
             >
-                {{ $isIn
-                    ? 'Simpan stock masuk'
-                    : 'Simpan stock keluar' }}
+                @if($isConsignment)
+                    {{ $isIn
+                        ? 'Simpan stock masuk Consignment'
+                        : 'Simpan stock keluar Consignment' }}
+                @else
+                    {{ $isIn
+                        ? 'Simpan stock masuk'
+                        : 'Simpan stock keluar' }}
+                @endif
             </button>
         </div>
 
@@ -220,9 +252,15 @@
                 <p class="eyebrow">RIWAYAT</p>
 
                 <h3>
-                    {{ $isIn
-                        ? 'Stock masuk terbaru'
-                        : 'Stock keluar terbaru' }}
+                    @if($isConsignment)
+                        {{ $isIn
+                            ? 'Stock masuk Consignment terbaru'
+                            : 'Stock keluar Consignment terbaru' }}
+                    @else
+                        {{ $isIn
+                            ? 'Stock masuk terbaru'
+                            : 'Stock keluar terbaru' }}
+                    @endif
                 </h3>
             </div>
         </div>

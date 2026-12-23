@@ -3,6 +3,8 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ConsignmentCustomerController;
 use App\Http\Controllers\ConsignmentContractController;
+use App\Http\Controllers\ConsignmentForecastController;
+use App\Http\Controllers\ConsignmentPurchaseOrderController;
 use App\Http\Controllers\ConsignmentUsageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeliveryOrderController;
@@ -27,12 +29,6 @@ use App\Http\Controllers\UserManagementController;
 use App\Http\Controllers\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
-/*
-|--------------------------------------------------------------------------
-| ROOT
-|--------------------------------------------------------------------------
-*/
-
 Route::get(
     '/',
     fn () => auth()->check()
@@ -42,7 +38,7 @@ Route::get(
 
 /*
 |--------------------------------------------------------------------------
-| CATALOG PDF
+| KATALOG PUBLIK
 |--------------------------------------------------------------------------
 */
 
@@ -63,85 +59,63 @@ Route::get(
 
 /*
 |--------------------------------------------------------------------------
-| GUEST
+| AUTHENTICATION
 |--------------------------------------------------------------------------
 */
 
 Route::middleware('guest')->group(function () {
 
-    Route::get(
-        '/login',
-        [AuthController::class, 'create']
-    )->name('login');
+    Route::get('/login', [AuthController::class, 'create'])
+        ->name('login');
 
-    Route::post(
-        '/login',
-        [AuthController::class, 'store']
-    )->name('login.store');
+    Route::post('/login', [AuthController::class, 'store'])
+        ->name('login.store');
 
-    Route::get(
-        '/pos/login',
-        [AuthController::class, 'createPos']
-    )->name('pos.login');
+    Route::get('/pos/login', [AuthController::class, 'createPos'])
+        ->name('pos.login');
 
-    Route::post(
-        '/pos/login',
-        [AuthController::class, 'storePos']
-    )->name('pos.login.store');
+    Route::post('/pos/login', [AuthController::class, 'storePos'])
+        ->name('pos.login.store');
 
-    Route::get(
-        '/forgot-password',
-        [ForgotPasswordController::class, 'create']
-    )->name('password.request');
+    Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])
+        ->name('password.request');
 
-    Route::post(
-        '/forgot-password',
-        [ForgotPasswordController::class, 'store']
-    )->name('password.email');
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])
+        ->name('password.email');
 
-    Route::get(
-        '/reset-password/{token}',
-        [ResetPasswordController::class, 'create']
-    )->name('password.reset');
+    Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])
+        ->name('password.reset');
 
-    Route::post(
-        '/reset-password',
-        [ResetPasswordController::class, 'store']
-    )->name('password.store');
+    Route::post('/reset-password', [ResetPasswordController::class, 'store'])
+        ->name('password.store');
+
 });
 
 /*
 |--------------------------------------------------------------------------
-| AUTH
+| PROFILE
 |--------------------------------------------------------------------------
 */
 
 Route::middleware('auth')->group(function () {
 
-    Route::get(
-        '/profile',
-        [ProfileController::class, 'edit']
-    )->name('profile.edit');
+    Route::get('/profile', [ProfileController::class, 'edit'])
+        ->name('profile.edit');
 
-    Route::put(
-        '/profile',
-        [ProfileController::class, 'update']
-    )->name('profile.update');
+    Route::put('/profile', [ProfileController::class, 'update'])
+        ->name('profile.update');
 
-    Route::put(
-        '/profile/password',
-        [ProfileController::class, 'updatePassword']
-    )->name('profile.password');
+    Route::put('/profile/password', [ProfileController::class, 'updatePassword'])
+        ->name('profile.password');
 
-    Route::post(
-        '/logout',
-        [AuthController::class, 'destroy']
-    )->name('logout');
+    Route::post('/logout', [AuthController::class, 'destroy'])
+        ->name('logout');
+
 });
 
 /*
 |--------------------------------------------------------------------------
-| POS
+| POINT OF SALE
 |--------------------------------------------------------------------------
 */
 
@@ -151,15 +125,14 @@ Route::middleware([
     'permission:pos.access',
 ])->group(function () {
 
-    Route::get(
-        '/pos',
-        [PosController::class, 'index']
-    )->name('pos.index');
+    Route::get('/pos', [PosController::class, 'index'])
+        ->name('pos.index');
+
 });
 
 /*
 |--------------------------------------------------------------------------
-| BACKOFFICE
+| BACK OFFICE
 |--------------------------------------------------------------------------
 */
 
@@ -174,71 +147,41 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/dashboard',
-        DashboardController::class
-    )
+    Route::get('/dashboard', DashboardController::class)
         ->middleware('permission:dashboard.view')
         ->name('dashboard');
 
     /*
     |--------------------------------------------------------------------------
-    | LABEL
+    | LABEL BARCODE
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/labels',
-        [LabelPrintController::class, 'index']
-    )
+    Route::get('/labels', [LabelPrintController::class, 'index'])
         ->middleware('permission:labels.view')
         ->name('labels.index');
 
-    Route::get(
-        '/labels/create',
-        [LabelPrintController::class, 'create']
-    )
+    Route::get('/labels/create', [LabelPrintController::class, 'create'])
         ->middleware('permission:labels.create')
         ->name('labels.create');
 
-    Route::post(
-        '/labels',
-        [LabelPrintController::class, 'store']
-    )
+    Route::post('/labels', [LabelPrintController::class, 'store'])
         ->middleware('permission:labels.create')
         ->name('labels.store');
 
-    Route::post(
-        '/labels/bulk-pdf',
-        [LabelPrintController::class, 'bulkPdf']
-    )
+    Route::post('/labels/bulk-pdf', [LabelPrintController::class, 'bulkPdf'])
         ->middleware('permission:labels.print')
         ->name('labels.bulk-pdf');
 
-    /*
-    |--------------------------------------------------------------------------
-    | HAPUS LABEL
-    |--------------------------------------------------------------------------
-    */
-
-    Route::delete(
-        '/labels/{labelPrint}',
-        [LabelPrintController::class, 'destroy']
-    )
+    Route::delete('/labels/{labelPrint}', [LabelPrintController::class, 'destroy'])
         ->middleware('permission:labels.create')
         ->name('labels.destroy');
 
-    Route::get(
-        '/labels/{labelPrint}',
-        [LabelPrintController::class, 'show']
-    )
+    Route::get('/labels/{labelPrint}', [LabelPrintController::class, 'show'])
         ->middleware('permission:labels.view,labels.create')
         ->name('labels.show');
 
-    Route::get(
-        '/labels/{labelPrint}/pdf',
-        [LabelPrintController::class, 'pdf']
-    )
+    Route::get('/labels/{labelPrint}/pdf', [LabelPrintController::class, 'pdf'])
         ->middleware('permission:labels.print')
         ->name('labels.pdf');
 
@@ -248,45 +191,27 @@ Route::middleware([
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/delivery-orders',
-        [DeliveryOrderController::class, 'index']
-    )
+    Route::get('/delivery-orders', [DeliveryOrderController::class, 'index'])
         ->middleware('permission:delivery_orders.view')
         ->name('delivery-orders.index');
 
-    Route::get(
-        '/delivery-orders/create',
-        [DeliveryOrderController::class, 'create']
-    )
+    Route::get('/delivery-orders/create', [DeliveryOrderController::class, 'create'])
         ->middleware('permission:delivery_orders.create')
         ->name('delivery-orders.create');
 
-    Route::post(
-        '/delivery-orders',
-        [DeliveryOrderController::class, 'store']
-    )
+    Route::post('/delivery-orders', [DeliveryOrderController::class, 'store'])
         ->middleware('permission:delivery_orders.create')
         ->name('delivery-orders.store');
 
-    Route::post(
-        '/delivery-orders/customers',
-        [DeliveryOrderController::class, 'storeCustomer']
-    )
+    Route::post('/delivery-orders/customers', [DeliveryOrderController::class, 'storeCustomer'])
         ->middleware('permission:delivery_orders.create')
         ->name('delivery-orders.customers.store');
 
-    Route::post(
-        '/delivery-orders/batch',
-        [DeliveryOrderController::class, 'batch']
-    )
+    Route::post('/delivery-orders/batch', [DeliveryOrderController::class, 'batch'])
         ->middleware('permission:delivery_orders.print')
         ->name('delivery-orders.batch');
 
-    Route::post(
-        '/delivery-orders/batch/pdf',
-        [DeliveryOrderController::class, 'batchPdf']
-    )
+    Route::post('/delivery-orders/batch/pdf', [DeliveryOrderController::class, 'batchPdf'])
         ->middleware('permission:delivery_orders.print')
         ->name('delivery-orders.batch.pdf');
 
@@ -297,31 +222,19 @@ Route::middleware([
         ->middleware('permission:delivery_orders.print')
         ->name('delivery-orders.batch.shipping-stickers');
 
-    Route::get(
-        '/delivery-orders/{deliveryOrder}',
-        [DeliveryOrderController::class, 'show']
-    )
+    Route::get('/delivery-orders/{deliveryOrder}', [DeliveryOrderController::class, 'show'])
         ->middleware('permission:delivery_orders.view,delivery_orders.create')
         ->name('delivery-orders.show');
 
-    Route::get(
-        '/delivery-orders/{deliveryOrder}/edit',
-        [DeliveryOrderController::class, 'edit']
-    )
+    Route::get('/delivery-orders/{deliveryOrder}/edit', [DeliveryOrderController::class, 'edit'])
         ->middleware('permission:delivery_orders.create')
         ->name('delivery-orders.edit');
 
-    Route::put(
-        '/delivery-orders/{deliveryOrder}',
-        [DeliveryOrderController::class, 'update']
-    )
+    Route::put('/delivery-orders/{deliveryOrder}', [DeliveryOrderController::class, 'update'])
         ->middleware('permission:delivery_orders.create')
         ->name('delivery-orders.update');
 
-    Route::get(
-        '/delivery-orders/{deliveryOrder}/pdf',
-        [DeliveryOrderController::class, 'pdf']
-    )
+    Route::get('/delivery-orders/{deliveryOrder}/pdf', [DeliveryOrderController::class, 'pdf'])
         ->middleware('permission:delivery_orders.print')
         ->name('delivery-orders.pdf');
 
@@ -336,141 +249,101 @@ Route::middleware([
     |--------------------------------------------------------------------------
     | MASTER STOCK
     |--------------------------------------------------------------------------
-    |
-    | Laporan total seluruh stok:
-    | - Stock Normal
-    | - Consignment WAF
-    | - Consignment Customer
-    |
-    | Tidak mengubah saldo persediaan.
-    |
     */
 
-    Route::get(
-        '/master-stock',
-        [MasterStockController::class, 'index']
-    )
-        ->middleware('permission:inventory.manage')
+    Route::get('/master-stock', [MasterStockController::class, 'index'])
+        ->middleware('permission:inventory.manage,consignment.view')
         ->name('master-stock.index');
 
-    /*
-    |--------------------------------------------------------------------------
-    | PENERBITAN NOMOR DOKUMEN MASTER STOCK
-    |--------------------------------------------------------------------------
-    */
-
-    Route::post(
-        '/master-stock/issue-number',
-        [MasterStockController::class, 'issueNumber']
-    )
-        ->middleware('permission:inventory.manage')
+    Route::post('/master-stock/issue-number', [MasterStockController::class, 'issueNumber'])
+        ->middleware('permission:inventory.manage,consignment.view')
         ->name('master-stock.issue-number');
 
     /*
     |--------------------------------------------------------------------------
-    | STOCK MASUK
+    | STOCK NORMAL
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/stock-masuk',
-        [StockController::class, 'createIn']
-    )
+    Route::get('/stock-masuk', [StockController::class, 'createIn'])
         ->middleware('permission:inventory.stock_in')
         ->name('stock.in.create');
 
-    Route::post(
-        '/stock-masuk',
-        [StockController::class, 'storeIn']
-    )
+    Route::post('/stock-masuk', [StockController::class, 'storeIn'])
         ->middleware('permission:inventory.stock_in')
         ->name('stock.in.store');
 
-    /*
-    |--------------------------------------------------------------------------
-    | STOCK KELUAR
-    |--------------------------------------------------------------------------
-    */
-
-    Route::get(
-        '/stock-keluar',
-        [StockController::class, 'createOut']
-    )
+    Route::get('/stock-keluar', [StockController::class, 'createOut'])
         ->middleware('permission:inventory.stock_out')
         ->name('stock.out.create');
 
-    Route::post(
-        '/stock-keluar',
-        [StockController::class, 'storeOut']
-    )
+    Route::post('/stock-keluar', [StockController::class, 'storeOut'])
         ->middleware('permission:inventory.stock_out')
         ->name('stock.out.store');
 
     /*
     |--------------------------------------------------------------------------
-    | MASTER PART / PRODUCT
+    | STOCK CONSIGNMENT
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/products',
-        [ProductController::class, 'index']
-    )
+    Route::get('/consignment/stock-masuk', [StockController::class, 'createConsignmentIn'])
+        ->middleware('permission:consignment.stock_in')
+        ->name('consignment.stock.in.create');
+
+    Route::post('/consignment/stock-masuk', [StockController::class, 'storeConsignmentIn'])
+        ->middleware('permission:consignment.stock_in')
+        ->name('consignment.stock.in.store');
+
+    Route::get('/consignment/stock-keluar', [StockController::class, 'createConsignmentOut'])
+        ->middleware('permission:consignment.stock_out')
+        ->name('consignment.stock.out.create');
+
+    Route::post('/consignment/stock-keluar', [StockController::class, 'storeConsignmentOut'])
+        ->middleware('permission:consignment.stock_out')
+        ->name('consignment.stock.out.store');
+
+    /*
+    |--------------------------------------------------------------------------
+    | MASTER PRODUCTS
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/products', [ProductController::class, 'index'])
         ->middleware('permission:products.view')
         ->name('products.index');
 
-    Route::get(
-        '/products/import-template',
-        [ProductController::class, 'importTemplate']
-    )
+    Route::get('/products/import-template', [ProductController::class, 'importTemplate'])
         ->middleware('permission:products.import')
         ->name('products.import-template');
 
-    Route::post(
-        '/products',
-        [ProductController::class, 'store']
-    )
+    Route::post('/products', [ProductController::class, 'store'])
         ->middleware('permission:products.manage')
         ->name('products.store');
 
-    Route::post(
-        '/products/import',
-        [ProductController::class, 'import']
-    )
+    Route::post('/products/import', [ProductController::class, 'import'])
         ->middleware('permission:products.import')
         ->name('products.import');
 
-    Route::get(
-        '/products/{product}/edit',
-        [ProductController::class, 'edit']
-    )
+    Route::get('/products/{product}/edit', [ProductController::class, 'edit'])
         ->middleware('permission:products.manage')
         ->name('products.edit');
 
-    Route::put(
-        '/products/{product}',
-        [ProductController::class, 'update']
-    )
+    Route::put('/products/{product}', [ProductController::class, 'update'])
         ->middleware('permission:products.manage')
         ->name('products.update');
 
-    Route::delete(
-        '/products/{product}',
-        [ProductController::class, 'destroy']
-    )
+    Route::delete('/products/{product}', [ProductController::class, 'destroy'])
         ->middleware('permission:products.manage')
         ->name('products.destroy');
 
     /*
     |--------------------------------------------------------------------------
-    | KATEGORI PRODUK
+    | KATEGORI PRODUCT
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/product-categories',
-        [ProductCategoryController::class, 'index']
-    )
+    Route::get('/product-categories', [ProductCategoryController::class, 'index'])
         ->middleware('permission:products.view')
         ->name('product-categories.index');
 
@@ -488,39 +361,21 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
-    | WAREHOUSE
+    | MASTER GUDANG DAN EKSPEDISI
     |--------------------------------------------------------------------------
     */
 
-    Route::resource(
-        'warehouses',
-        WarehouseController::class
-    )
-        ->except([
-            'create',
-            'show',
-        ])
+    Route::resource('warehouses', WarehouseController::class)
+        ->except(['create', 'show'])
+        ->middleware('permission:inventory.manage');
+
+    Route::resource('expeditions', ExpeditionController::class)
+        ->except(['create', 'show'])
         ->middleware('permission:inventory.manage');
 
     /*
     |--------------------------------------------------------------------------
-    | MASTER EKSPEDISI
-    |--------------------------------------------------------------------------
-    */
-
-    Route::resource(
-        'expeditions',
-        ExpeditionController::class
-    )
-        ->except([
-            'create',
-            'show',
-        ])
-        ->middleware('permission:inventory.manage');
-
-    /*
-    |--------------------------------------------------------------------------
-    | MASTER DATA OPERASIONAL
+    | MASTER OPERASIONAL
     |--------------------------------------------------------------------------
     */
 
@@ -529,71 +384,38 @@ Route::middleware([
         ->middleware('permission:inventory.manage')
         ->group(function () {
 
-            /*
-            | KEBUTUHAN OPERASIONAL
-            */
+            Route::get('/', [OperationalMasterController::class, 'index'])
+                ->name('index');
 
-            Route::get(
-                '/',
-                [OperationalMasterController::class, 'index']
-            )->name('index');
+            Route::post('/needs', [OperationalMasterController::class, 'storeNeed'])
+                ->name('needs.store');
 
-            Route::post(
-                '/needs',
-                [OperationalMasterController::class, 'storeNeed']
-            )->name('needs.store');
+            Route::put('/needs/{need}', [OperationalMasterController::class, 'updateNeed'])
+                ->name('needs.update');
 
-            Route::put(
-                '/needs/{need}',
-                [OperationalMasterController::class, 'updateNeed']
-            )->name('needs.update');
+            Route::post('/categories', [OperationalMasterController::class, 'storeCategory'])
+                ->name('categories.store');
 
-            /*
-            | KATEGORI OPERASIONAL
-            */
+            Route::put('/categories/{category}', [OperationalMasterController::class, 'updateCategory'])
+                ->name('categories.update');
 
-            Route::post(
-                '/categories',
-                [OperationalMasterController::class, 'storeCategory']
-            )->name('categories.store');
+            Route::post('/locations', [OperationalMasterController::class, 'storeLocation'])
+                ->name('locations.store');
 
-            Route::put(
-                '/categories/{category}',
-                [OperationalMasterController::class, 'updateCategory']
-            )->name('categories.update');
+            Route::put('/locations/{location}', [OperationalMasterController::class, 'updateLocation'])
+                ->name('locations.update');
 
-            /*
-            | LOKASI OPERASIONAL
-            */
+            Route::post('/items', [OperationalMasterController::class, 'storeItem'])
+                ->name('items.store');
 
-            Route::post(
-                '/locations',
-                [OperationalMasterController::class, 'storeLocation']
-            )->name('locations.store');
+            Route::put('/items/{item}', [OperationalMasterController::class, 'updateItem'])
+                ->name('items.update');
 
-            Route::put(
-                '/locations/{location}',
-                [OperationalMasterController::class, 'updateLocation']
-            )->name('locations.update');
-
-            /*
-            | ITEM OPERASIONAL
-            */
-
-            Route::post(
-                '/items',
-                [OperationalMasterController::class, 'storeItem']
-            )->name('items.store');
-
-            Route::put(
-                '/items/{item}',
-                [OperationalMasterController::class, 'updateItem']
-            )->name('items.update');
         });
 
     /*
     |--------------------------------------------------------------------------
-    | PEMBELIAN KEBUTUHAN OPERASIONAL (PMB)
+    | PEMBELIAN OPERASIONAL
     |--------------------------------------------------------------------------
     */
 
@@ -602,30 +424,23 @@ Route::middleware([
         ->middleware('permission:inventory.manage')
         ->group(function () {
 
-            Route::get(
-                '/',
-                [OperationalPurchaseController::class, 'index']
-            )->name('index');
+            Route::get('/', [OperationalPurchaseController::class, 'index'])
+                ->name('index');
 
-            Route::get(
-                '/create',
-                [OperationalPurchaseController::class, 'create']
-            )->name('create');
+            Route::get('/create', [OperationalPurchaseController::class, 'create'])
+                ->name('create');
 
-            Route::post(
-                '/',
-                [OperationalPurchaseController::class, 'store']
-            )->name('store');
+            Route::post('/', [OperationalPurchaseController::class, 'store'])
+                ->name('store');
 
-            Route::get(
-                '/{operationalPurchase}',
-                [OperationalPurchaseController::class, 'show']
-            )->name('show');
+            Route::get('/{operationalPurchase}', [OperationalPurchaseController::class, 'show'])
+                ->name('show');
+
         });
 
     /*
     |--------------------------------------------------------------------------
-    | BIAYA OPERASIONAL (BIO)
+    | PENGELUARAN OPERASIONAL
     |--------------------------------------------------------------------------
     */
 
@@ -634,183 +449,155 @@ Route::middleware([
         ->middleware('permission:inventory.manage')
         ->group(function () {
 
-            /*
-            | DAFTAR BIAYA OPERASIONAL
-            */
+            Route::get('/', [OperationalExpenseController::class, 'index'])
+                ->name('index');
 
-            Route::get(
-                '/',
-                [OperationalExpenseController::class, 'index']
-            )->name('index');
+            Route::get('/create', [OperationalExpenseController::class, 'create'])
+                ->name('create');
 
-            /*
-            | FORM TAMBAH BIAYA
-            */
+            Route::post('/', [OperationalExpenseController::class, 'store'])
+                ->name('store');
 
-            Route::get(
-                '/create',
-                [OperationalExpenseController::class, 'create']
-            )->name('create');
+            Route::get('/{operationalExpense}', [OperationalExpenseController::class, 'show'])
+                ->name('show');
 
-            /*
-            | SIMPAN BIAYA OPERASIONAL
-            */
-
-            Route::post(
-                '/',
-                [OperationalExpenseController::class, 'store']
-            )->name('store');
-
-            /*
-            | DETAIL DOKUMEN BIO
-            */
-
-            Route::get(
-                '/{operationalExpense}',
-                [OperationalExpenseController::class, 'show']
-            )->name('show');
         });
 
     /*
     |--------------------------------------------------------------------------
-    | STOCK CONSIGNMENT GUDANG CUSTOMER
+    | CONSIGNMENT CUSTOMER
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/consignment-customer',
-        [ConsignmentCustomerController::class, 'index']
-    )
-        ->middleware('permission:inventory.manage')
+    Route::get('/consignment-customer', [ConsignmentCustomerController::class, 'index'])
+        ->middleware('permission:consignment.view,consignment.manage')
         ->name('consignment-customer.index');
 
-    Route::post(
-        '/consignment-customer',
-        [ConsignmentCustomerController::class, 'store']
-    )
-        ->middleware('permission:inventory.manage')
+    Route::post('/consignment-customer', [ConsignmentCustomerController::class, 'store'])
+        ->middleware('permission:consignment.manage')
         ->name('consignment-customer.store');
-
-    /*
-    |--------------------------------------------------------------------------
-    | EDIT DATA PELANGGAN
-    |--------------------------------------------------------------------------
-    */
 
     Route::put(
         '/consignment-customer/customers/{customer}',
         [ConsignmentCustomerController::class, 'updateCustomer']
     )
-        ->middleware('permission:inventory.manage')
+        ->middleware('permission:consignment.manage')
         ->name('consignment-customer.customers.update');
 
     /*
     |--------------------------------------------------------------------------
     | KONTRAK CONSIGNMENT
     |--------------------------------------------------------------------------
-    |
-    | Fitur baru pencatatan kontrak kerja sama pelanggan.
-    |
-    | Tidak mengubah route Stock Consignment Customer,
-    | Stock In, Stock Out dan Return yang sudah tersedia.
-    |
     */
 
     Route::prefix('consignment-contracts')
         ->name('consignment-contracts.')
-        ->middleware('permission:inventory.manage')
+        ->middleware('permission:consignment.view,consignment.manage')
         ->group(function () {
 
-            /*
-            | DAFTAR KONTRAK CONSIGNMENT
-            */
+            Route::get('/', [ConsignmentContractController::class, 'index'])
+                ->name('index');
 
-            Route::get(
-                '/',
-                [ConsignmentContractController::class, 'index']
-            )->name('index');
+            Route::get('/create', [ConsignmentContractController::class, 'create'])
+                ->middleware('permission:consignment.manage')
+                ->name('create');
 
-            /*
-            | FORM BUAT CONSIGNMENT
-            */
+            Route::post('/', [ConsignmentContractController::class, 'store'])
+                ->middleware('permission:consignment.manage')
+                ->name('store');
 
-            Route::get(
-                '/create',
-                [ConsignmentContractController::class, 'create']
-            )->name('create');
+            Route::get('/{contract}/download', [ConsignmentContractController::class, 'download'])
+                ->name('download');
 
-            /*
-            | SIMPAN KONTRAK CONSIGNMENT
-            */
-
-            Route::post(
-                '/',
-                [ConsignmentContractController::class, 'store']
-            )->name('store');
-
-            /*
-            | DOWNLOAD DOKUMEN KONTRAK
-            */
-
-            Route::get(
-                '/{contract}/download',
-                [ConsignmentContractController::class, 'download']
-            )->name('download');
-
-            /*
-            |--------------------------------------------------------------------------
-            | PENGGUNAAN PARTS CONSIGNMENT
-            |--------------------------------------------------------------------------
-            |
-            | Pencatatan Berita Acara Pemakaian customer.
-            |
-            | Form dan penyimpanan penggunaan parts memerlukan
-            | izin inventory.manage dan inventory.stock_out.
-            |
-            | Download dokumen hanya memerlukan izin
-            | inventory.manage.
-            |
-            */
-
-            /*
-            | FORM PENGGUNAAN PARTS
-            */
-
-            Route::get(
-                '/{contract}/usages/create',
-                [ConsignmentUsageController::class, 'create']
-            )
-                ->middleware('permission:inventory.stock_out')
+            Route::get('/{contract}/usages/create', [ConsignmentUsageController::class, 'create'])
+                ->middleware([
+                    'permission:consignment.manage',
+                    'permission:consignment.stock_out',
+                ])
                 ->name('usages.create');
 
-            /*
-            | SIMPAN PENGGUNAAN PARTS DAN BERITA ACARA
-            */
-
-            Route::post(
-                '/{contract}/usages',
-                [ConsignmentUsageController::class, 'store']
-            )
-                ->middleware('permission:inventory.stock_out')
+            Route::post('/{contract}/usages', [ConsignmentUsageController::class, 'store'])
+                ->middleware([
+                    'permission:consignment.manage',
+                    'permission:consignment.stock_out',
+                ])
                 ->name('usages.store');
-
-            /*
-            | DOWNLOAD BERITA ACARA PEMAKAIAN
-            */
 
             Route::get(
                 '/{contract}/usages/{usage}/download',
                 [ConsignmentUsageController::class, 'download']
-            )->name('usages.download');
+            )
+                ->name('usages.download');
+
+            Route::get('/{contract}', [ConsignmentContractController::class, 'show'])
+                ->name('show');
+
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | OUTSTANDING PURCHASE ORDER CONSIGNMENT
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('consignment-purchase-orders')
+        ->name('consignment-purchase-orders.')
+        ->middleware('permission:consignment.view,consignment.manage')
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [ConsignmentPurchaseOrderController::class, 'index']
+            )->name('index');
+
+            Route::post(
+                '/',
+                [ConsignmentPurchaseOrderController::class, 'store']
+            )
+                ->middleware('permission:consignment.manage')
+                ->name('store');
+
+            Route::get(
+                '/pdf',
+                [ConsignmentPurchaseOrderController::class, 'pdf']
+            )->name('pdf');
+
+        });
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORECAST VS ACTUAL USAGE CONSIGNMENT
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('consignment-forecasts')
+        ->name('consignment-forecasts.')
+        ->middleware('permission:consignment.view,consignment.manage')
+        ->group(function () {
 
             /*
-            | DETAIL KONTRAK CONSIGNMENT
+            |------------------------------------------------------------------
+            | TAMPILKAN LAPORAN FORECAST
+            |------------------------------------------------------------------
             */
 
             Route::get(
-                '/{contract}',
-                [ConsignmentContractController::class, 'show']
-            )->name('show');
+                '/',
+                [ConsignmentForecastController::class, 'index']
+            )->name('index');
+
+            /*
+            |------------------------------------------------------------------
+            | SIMPAN FORECAST AWAL
+            |------------------------------------------------------------------
+            */
+
+            Route::post(
+                '/',
+                [ConsignmentForecastController::class, 'store']
+            )
+                ->middleware('permission:consignment.manage')
+                ->name('store');
 
         });
 
@@ -825,53 +612,23 @@ Route::middleware([
         ->middleware('permission:inventory.manage')
         ->group(function () {
 
-            /*
-            | DAFTAR OUTSTANDING PARTS
-            */
+            Route::get('/', [OutstandingPartController::class, 'index'])
+                ->name('index');
 
-            Route::get(
-                '/',
-                [OutstandingPartController::class, 'index']
-            )->name('index');
+            Route::get('/create', [OutstandingPartController::class, 'create'])
+                ->name('create');
 
-            /*
-            | FORM TAMBAH PERMINTAAN
-            */
-
-            Route::get(
-                '/create',
-                [OutstandingPartController::class, 'create']
-            )->name('create');
-
-            /*
-            | SIMPAN PERMINTAAN
-            */
-
-            Route::post(
-                '/',
-                [OutstandingPartController::class, 'store']
-            )->name('store');
-
-            /*
-            | SUPPLY PARSIAL DAN HISTORI
-            */
+            Route::post('/', [OutstandingPartController::class, 'store'])
+                ->name('store');
 
             Route::post(
                 '/{outstandingPart}/fulfillments',
-                [
-                    OutstandingPartController::class,
-                    'storeFulfillment',
-                ]
+                [OutstandingPartController::class, 'storeFulfillment']
             )->name('fulfillments.store');
 
-            /*
-            | DETAIL PERMINTAAN DAN HISTORI
-            */
+            Route::get('/{outstandingPart}', [OutstandingPartController::class, 'show'])
+                ->name('show');
 
-            Route::get(
-                '/{outstandingPart}',
-                [OutstandingPartController::class, 'show']
-            )->name('show');
         });
 
     /*
@@ -885,94 +642,54 @@ Route::middleware([
         ->middleware('permission:inventory.manage')
         ->group(function () {
 
-            /*
-            | DAFTAR OUTSTANDING DO
-            */
+            Route::get('/', [OutstandingDoController::class, 'index'])
+                ->name('index');
 
-            Route::get(
-                '/',
-                [
-                    OutstandingDoController::class,
-                    'index',
-                ]
-            )->name('index');
+            Route::get('/{deliveryOrder}', [OutstandingDoController::class, 'show'])
+                ->name('show');
 
-            /*
-            | DETAIL TRACKING DO ASLI
-            */
+            Route::post('/{deliveryOrder}/tracking', [OutstandingDoController::class, 'update'])
+                ->name('update');
 
-            Route::get(
-                '/{deliveryOrder}',
-                [
-                    OutstandingDoController::class,
-                    'show',
-                ]
-            )->name('show');
-
-            /*
-            | UPDATE PENERIMAAN DO ASLI
-            */
-
-            Route::post(
-                '/{deliveryOrder}/tracking',
-                [
-                    OutstandingDoController::class,
-                    'update',
-                ]
-            )->name('update');
         });
 
     /*
     |--------------------------------------------------------------------------
-    | SETTINGS
+    | PENGATURAN SISTEM
     |--------------------------------------------------------------------------
     */
 
-    Route::get(
-        '/settings',
-        [LabelSettingController::class, 'edit']
-    )
+    Route::get('/settings', [LabelSettingController::class, 'edit'])
         ->middleware('permission:branding.manage')
         ->name('settings.edit');
 
-    Route::put(
-        '/settings',
-        [LabelSettingController::class, 'update']
-    )
+    Route::put('/settings', [LabelSettingController::class, 'update'])
         ->middleware('permission:branding.manage')
         ->name('settings.update');
 
-    Route::delete(
-        '/settings/logo',
-        [LabelSettingController::class, 'destroy']
-    )
+    Route::delete('/settings/logo', [LabelSettingController::class, 'destroy'])
         ->middleware('permission:branding.manage')
         ->name('settings.logo.destroy');
 
-    Route::delete(
-        '/settings/favicon',
-        [LabelSettingController::class, 'destroyFavicon']
-    )
+    Route::delete('/settings/favicon', [LabelSettingController::class, 'destroyFavicon'])
         ->middleware('permission:branding.manage')
         ->name('settings.favicon.destroy');
 
     /*
     |--------------------------------------------------------------------------
-    | SUPER ADMIN
+    | USER DAN ROLE MANAGEMENT
     |--------------------------------------------------------------------------
     */
 
     Route::middleware('super_admin')
         ->group(function () {
 
-            Route::resource(
-                'roles',
-                RoleController::class
-            )->except('show');
+            Route::resource('roles', RoleController::class)
+                ->except('show');
 
-            Route::resource(
-                'users',
-                UserManagementController::class
-            )->except('show');
+            Route::resource('users', UserManagementController::class)
+                ->except('show');
+
         });
+
 });

@@ -9,31 +9,19 @@
 @php
 
     $formatQty = static function ($value) {
-
         return rtrim(
-            rtrim(
-                number_format(
-                    (float) $value,
-                    4,
-                    ',',
-                    '.'
-                ),
-                '0'
-            ),
+            rtrim(number_format((float) $value, 4, ',', '.'), '0'),
             ','
         );
     };
 
-    $oldQuantities = collect(
-        old('items', [])
-    )->mapWithKeys(function ($item) {
-
-        return [
-            $item['contract_item_id'] ?? 0
-                => $item['quantity'] ?? ''
-        ];
-
-    });
+    $oldQuantities = collect(old('items', []))
+        ->mapWithKeys(function ($item) {
+            return [
+                $item['contract_item_id'] ?? 0
+                    => $item['quantity'] ?? ''
+            ];
+        });
 
     $selectedWarehouseId = old(
         'warehouse_id',
@@ -45,13 +33,6 @@
 @endphp
 
 <style>
-
-    /*
-    |--------------------------------------------------------------------------
-    | PENGGUNAAN PARTS CONSIGNMENT
-    |--------------------------------------------------------------------------
-    */
-
     .ccu-container {
         padding: 24px;
     }
@@ -166,7 +147,7 @@
     .ccu-control:focus {
         outline: none;
         border-color: #eab308;
-        box-shadow: 0 0 0 3px rgba(234, 179, 8, .14);
+        box-shadow: 0 0 0 3px rgba(234,179,8,.14);
     }
 
     .ccu-control:disabled {
@@ -226,6 +207,32 @@
         color: #1e40af;
         font-size: 13px;
         line-height: 1.7;
+    }
+
+    .ccu-excel-notice {
+        padding: 14px 16px;
+        border: 1px solid #bbf7d0;
+        border-radius: 9px;
+        background: #f0fdf4;
+        color: #166534;
+        font-size: 13px;
+        line-height: 1.7;
+    }
+
+    .ccu-excel-notice ul {
+        margin: 8px 0 0;
+        padding-left: 20px;
+    }
+
+    .ccu-excel-columns {
+        margin-top: 10px;
+        padding: 10px;
+        border: 1px solid #bbf7d0;
+        border-radius: 6px;
+        background: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+        overflow-x: auto;
     }
 
     .ccu-table-wrap {
@@ -315,10 +322,6 @@
         max-width: 150px;
     }
 
-    .ccu-row-error[hidden] {
-        display: none;
-    }
-
     .ccu-summary {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -401,6 +404,10 @@
         line-height: 1.7;
     }
 
+    .ccu-container [hidden] {
+        display: none !important;
+    }
+
     @media (max-width: 768px) {
 
         .ccu-container {
@@ -427,39 +434,24 @@
             justify-content: flex-start;
         }
     }
-
 </style>
 
 <div class="panel">
 
-    {{-- HEADER HALAMAN --}}
-
     <div class="panel-heading">
 
         <div>
-
-            <p class="eyebrow">
-                CONSIGNMENT USAGE
-            </p>
-
-            <h3>
-                Catat Penggunaan Parts
-            </h3>
-
+            <p class="eyebrow">CONSIGNMENT USAGE</p>
+            <h3>Catat Penggunaan Parts</h3>
         </div>
 
         <div class="ccu-header-actions">
 
             <a
-                href="{{ route(
-                    'consignment-contracts.show',
-                    $contract
-                ) }}"
+                href="{{ route('consignment-contracts.show', $contract) }}"
                 class="button button-ghost"
             >
-
                 &larr; Kembali ke Kontrak
-
             </a>
 
         </div>
@@ -476,21 +468,12 @@
                 class="error-box access-error"
                 style="margin-bottom:20px;"
             >
-
-                <strong>
-
-                    Periksa data berikut:
-
-                </strong>
+                <strong>Periksa data berikut:</strong>
 
                 <ul>
-
                     @foreach($errors->all() as $error)
-
                         <li>{{ $error }}</li>
-
                     @endforeach
-
                 </ul>
 
             </div>
@@ -503,14 +486,10 @@
 
             <div class="ccu-section-header">
 
-                <h3>
-                    Informasi Kontrak Consignment
-                </h3>
+                <h3>Informasi Kontrak Consignment</h3>
 
                 <span class="status active">
-
                     {{ $contract->status_label }}
-
                 </span>
 
             </div>
@@ -522,15 +501,11 @@
                     <div class="ccu-info-field">
 
                         <span class="ccu-info-label">
-
                             NOMOR KONTRAK
-
                         </span>
 
                         <span class="ccu-info-value">
-
                             {{ $contract->contract_number }}
-
                         </span>
 
                     </div>
@@ -538,16 +513,11 @@
                     <div class="ccu-info-field">
 
                         <span class="ccu-info-label">
-
                             TANGGAL KONTRAK
-
                         </span>
 
                         <span class="ccu-info-value">
-
-                            {{ $contract->contract_date
-                                ->format('d/m/Y') }}
-
+                            {{ $contract->contract_date->format('d/m/Y') }}
                         </span>
 
                     </div>
@@ -555,15 +525,11 @@
                     <div class="ccu-info-field">
 
                         <span class="ccu-info-label">
-
                             NAMA CUSTOMER
-
                         </span>
 
                         <span class="ccu-info-value">
-
                             {{ $contract->customer?->name ?? '-' }}
-
                         </span>
 
                     </div>
@@ -571,15 +537,11 @@
                     <div class="ccu-info-field ccu-full">
 
                         <span class="ccu-info-label">
-
                             ALAMAT CUSTOMER
-
                         </span>
 
                         <span class="ccu-info-value">
-
                             {{ $contract->customer?->address ?: '-' }}
-
                         </span>
 
                     </div>
@@ -590,25 +552,20 @@
 
         </section>
 
-        {{-- CEK KETERSEDIAAN GUDANG --}}
+        {{-- CEK KETERSEDIAAN GUDANG DAN KONTRAK --}}
 
         @if($warehouses->isEmpty())
 
             <div class="ccu-notice">
 
                 <strong>
-
                     Gudang Consignment Customer belum tersedia.
-
                 </strong>
 
                 <div>
-
-                    Silakan buat atau aktifkan gudang
-                    milik customer ini melalui menu
-                    Master gudang sebelum mencatat
-                    penggunaan parts.
-
+                    Silakan buat atau aktifkan gudang milik
+                    customer ini melalui menu Master gudang
+                    sebelum mencatat penggunaan parts.
                 </div>
 
             </div>
@@ -616,19 +573,15 @@
         @elseif($contract->items->isEmpty())
 
             <div class="ccu-notice">
-
                 Kontrak ini belum memiliki item parts.
                 Penggunaan parts tidak dapat dicatat.
-
             </div>
 
         @elseif(!$contract->isActive())
 
             <div class="ccu-notice">
-
                 Kontrak ini sudah tidak aktif.
                 Penggunaan parts tidak dapat dicatat.
-
             </div>
 
         @else
@@ -637,46 +590,196 @@
 
             <form
                 method="POST"
-                action="{{ route(
-                    'consignment-contracts.usages.store',
-                    $contract
-                ) }}"
+                action="{{ route('consignment-contracts.usages.store', $contract) }}"
                 enctype="multipart/form-data"
                 id="ccuUsageForm"
             >
 
                 @csrf
 
-                {{-- DATA BERITA ACARA --}}
-
                 <section class="ccu-section">
 
                     <div class="ccu-section-header">
-
-                        <h3>
-                            Data Berita Acara Pemakaian
-                        </h3>
-
+                        <h3>Data Berita Acara Pemakaian</h3>
                     </div>
 
                     <div class="ccu-section-body">
 
                         <div class="ccu-grid">
 
-                            {{-- TANGGAL PENGGUNAAN --}}
+                            {{-- PILIH GUDANG CUSTOMER --}}
 
-                            <div>
+                            <div class="ccu-full">
 
-                                <label
-                                    for="ccuUsageDate"
-                                    class="ccu-label"
+                                <label for="ccuWarehouse" class="ccu-label">
+
+                                    Gudang Customer
+
+                                    <span class="ccu-required">*</span>
+
+                                </label>
+
+                                <select
+                                    name="warehouse_id"
+                                    id="ccuWarehouse"
+                                    class="ccu-control"
+                                    required
                                 >
+
+                                    <option value="">
+                                        -- Pilih Gudang Customer --
+                                    </option>
+
+                                    @foreach($warehouses as $warehouse)
+
+                                        <option
+                                            value="{{ $warehouse->id }}"
+                                            @selected(
+                                                (string) $selectedWarehouseId
+                                                === (string) $warehouse->id
+                                            )
+                                        >
+                                            {{ $warehouse->name }}
+                                            ({{ $warehouse->code }})
+                                        </option>
+
+                                    @endforeach
+
+                                </select>
+
+                                <small class="ccu-help">
+                                    Saldo stok akan dikurangi
+                                    dari gudang yang dipilih.
+                                </small>
+
+                                @error('warehouse_id')
+                                    <small class="ccu-error">
+                                        {{ $message }}
+                                    </small>
+                                @enderror
+
+                            </div>
+
+                            {{-- UPLOAD BERITA ACARA --}}
+
+                            <div class="ccu-full">
+
+                                <label for="ccuDocument" class="ccu-label">
+
+                                    Upload Berita Acara Pemakaian
+
+                                    <span class="ccu-required">*</span>
+
+                                </label>
+
+                                <input
+                                    type="file"
+                                    name="document"
+                                    id="ccuDocument"
+                                    class="ccu-control"
+                                    accept=".xlsx,.pdf,.jpg,.jpeg,.png"
+                                    required
+                                >
+
+                                <small class="ccu-help">
+
+                                    Format Excel (.xlsx), PDF, JPG,
+                                    JPEG atau PNG. Maksimal 10 MB.
+
+                                    Gunakan Excel untuk mencatat
+                                    penggunaan parts secara otomatis.
+
+                                </small>
+
+                                @error('document')
+                                    <small class="ccu-error">
+                                        {{ $message }}
+                                    </small>
+                                @enderror
+
+                            </div>
+
+                            {{-- PETUNJUK FORMAT EXCEL --}}
+
+                            <div class="ccu-full ccu-excel-notice">
+
+                                <strong>
+                                    Format Upload Excel Berita Acara
+                                </strong>
+
+                                <div class="ccu-excel-columns">
+                                    Tanggal | Nomor Dokumen | Part Number |
+                                    Deskripsi | Qty Pemakaian
+                                </div>
+
+                                <ul>
+
+                                    <li>
+                                        Gunakan format file .xlsx.
+                                    </li>
+
+                                    <li>
+                                        Letakkan judul kolom di baris pertama
+                                        pada sheet pertama.
+                                    </li>
+
+                                    <li>
+                                        Gunakan nomor part WAF
+                                        yang terdaftar pada kontrak.
+                                    </li>
+
+                                    <li>
+                                        Satu file untuk satu Berita Acara.
+                                        Tanggal dan nomor dokumen harus sama
+                                        pada seluruh baris data.
+                                    </li>
+
+                                    <li>
+                                        Gunakan format Text untuk kolom
+                                        Nomor Dokumen dan Part Number.
+                                    </li>
+
+                                    <li>
+                                        Maksimal 100 item parts per file.
+                                        Jangan gunakan rumus atau nomor part ganda.
+                                    </li>
+
+                                </ul>
+
+                            </div>
+
+                            {{-- NOTIFIKASI MODE EXCEL --}}
+
+                            <div
+                                class="ccu-full ccu-excel-notice"
+                                id="ccuExcelModeNotice"
+                                hidden
+                            >
+
+                                <strong>Mode Upload Excel Aktif</strong>
+
+                                <div>
+                                    Tanggal, nomor Berita Acara dan jumlah
+                                    pemakaian akan dibaca secara otomatis
+                                    dari file Excel.
+                                </div>
+
+                                <div>
+                                    Sistem akan memvalidasi isi dokumen
+                                    dan saldo stok saat data disimpan.
+                                </div>
+
+                            </div>
+
+                            {{-- TANGGAL PENGGUNAAN MANUAL --}}
+
+                            <div id="ccuManualDate">
+
+                                <label for="ccuUsageDate" class="ccu-label">
 
                                     Tanggal Penggunaan
 
-                                    <span class="ccu-required">
-                                        *
-                                    </span>
+                                    <span class="ccu-required">*</span>
 
                                 </label>
 
@@ -685,39 +788,26 @@
                                     name="usage_date"
                                     id="ccuUsageDate"
                                     class="ccu-control"
-                                    value="{{ old(
-                                        'usage_date',
-                                        now()->format('Y-m-d')
-                                    ) }}"
-                                    min="{{ $contract->contract_date
-                                        ->format('Y-m-d') }}"
+                                    value="{{ old('usage_date', now()->format('Y-m-d')) }}"
+                                    min="{{ $contract->contract_date->format('Y-m-d') }}"
                                     max="{{ now()->format('Y-m-d') }}"
                                     required
                                 >
 
                                 @error('usage_date')
-
                                     <small class="ccu-error">
-
                                         {{ $message }}
-
                                     </small>
-
                                 @enderror
 
                             </div>
 
-                            {{-- NOMOR BERITA ACARA --}}
+                            {{-- NOMOR BERITA ACARA MANUAL --}}
 
-                            <div>
+                            <div id="ccuManualReference">
 
-                                <label
-                                    for="ccuReference"
-                                    class="ccu-label"
-                                >
-
+                                <label for="ccuReference" class="ccu-label">
                                     Nomor Berita Acara
-
                                 </label>
 
                                 <input
@@ -732,133 +822,14 @@
                                 >
 
                                 <small class="ccu-help">
-
                                     Opsional, sesuai nomor
                                     pada laporan customer.
-
                                 </small>
 
                                 @error('reference_number')
-
                                     <small class="ccu-error">
-
                                         {{ $message }}
-
                                     </small>
-
-                                @enderror
-
-                            </div>
-
-                            {{-- PILIH GUDANG CUSTOMER --}}
-
-                            <div class="ccu-full">
-
-                                <label
-                                    for="ccuWarehouse"
-                                    class="ccu-label"
-                                >
-
-                                    Gudang Customer
-
-                                    <span class="ccu-required">
-                                        *
-                                    </span>
-
-                                </label>
-
-                                <select
-                                    name="warehouse_id"
-                                    id="ccuWarehouse"
-                                    class="ccu-control"
-                                    required
-                                >
-
-                                    <option value="">
-
-                                        -- Pilih Gudang Customer --
-
-                                    </option>
-
-                                    @foreach($warehouses as $warehouse)
-
-                                        <option
-                                            value="{{ $warehouse->id }}"
-                                            @selected(
-                                                (string) $selectedWarehouseId
-                                                    === (string) $warehouse->id
-                                            )
-                                        >
-
-                                            {{ $warehouse->name }}
-                                            ({{ $warehouse->code }})
-
-                                        </option>
-
-                                    @endforeach
-
-                                </select>
-
-                                <small class="ccu-help">
-
-                                    Saldo stok akan dikurangi
-                                    dari gudang yang dipilih.
-
-                                </small>
-
-                                @error('warehouse_id')
-
-                                    <small class="ccu-error">
-
-                                        {{ $message }}
-
-                                    </small>
-
-                                @enderror
-
-                            </div>
-
-                            {{-- UPLOAD BERITA ACARA --}}
-
-                            <div class="ccu-full">
-
-                                <label
-                                    for="ccuDocument"
-                                    class="ccu-label"
-                                >
-
-                                    Upload Berita Acara Pemakaian
-
-                                    <span class="ccu-required">
-                                        *
-                                    </span>
-
-                                </label>
-
-                                <input
-                                    type="file"
-                                    name="document"
-                                    id="ccuDocument"
-                                    class="ccu-control"
-                                    accept=".pdf,.jpg,.jpeg,.png"
-                                    required
-                                >
-
-                                <small class="ccu-help">
-
-                                    Format PDF, JPG, JPEG atau PNG.
-                                    Maksimal ukuran file 10 MB.
-
-                                </small>
-
-                                @error('document')
-
-                                    <small class="ccu-error">
-
-                                        {{ $message }}
-
-                                    </small>
-
                                 @enderror
 
                             </div>
@@ -867,13 +838,8 @@
 
                             <div class="ccu-full">
 
-                                <label
-                                    for="ccuNotes"
-                                    class="ccu-label"
-                                >
-
+                                <label for="ccuNotes" class="ccu-label">
                                     Catatan Tambahan
-
                                 </label>
 
                                 <textarea
@@ -886,13 +852,9 @@
                                 >{{ old('notes') }}</textarea>
 
                                 @error('notes')
-
                                     <small class="ccu-error">
-
                                         {{ $message }}
-
                                     </small>
-
                                 @enderror
 
                             </div>
@@ -909,30 +871,39 @@
 
                     <div class="ccu-section-header">
 
-                        <h3>
-
-                            Daftar Penggunaan Item Parts
-
-                        </h3>
+                        <h3>Daftar Penggunaan Item Parts</h3>
 
                         <span class="ccu-help" style="margin:0;">
-
-                            {{ $contract->items->count() }}
-                            jenis item
-
+                            {{ $contract->items->count() }} jenis item
                         </span>
 
                     </div>
 
                     <div class="ccu-section-body">
 
-                        <div class="ccu-info-notice">
+                        <div
+                            class="ccu-info-notice"
+                            id="ccuManualNotice"
+                        >
 
                             Masukkan Qty Terpakai sesuai
                             Berita Acara Pemakaian customer.
 
                             Item yang tidak digunakan
                             dapat dikosongkan atau diisi 0.
+
+                        </div>
+
+                        <div
+                            class="ccu-info-notice"
+                            id="ccuExcelItemsNotice"
+                            hidden
+                        >
+
+                            Qty Terpakai akan diambil dari file Excel.
+
+                            Tabel berikut hanya menampilkan
+                            informasi item dan saldo stok customer.
 
                         </div>
 
@@ -966,28 +937,17 @@
 
                                 <tbody>
 
-                                    @foreach(
-                                        $contract->items
-                                        as $index => $item
-                                    )
+                                    @foreach($contract->items as $index => $item)
 
                                         @php
 
-                                            $shippedQuantity =
-                                                (float) (
-                                                    $shipmentTotals->get(
-                                                        $item->id,
-                                                        0
-                                                    )
-                                                );
+                                            $shippedQuantity = (float) (
+                                                $shipmentTotals->get($item->id, 0)
+                                            );
 
-                                            $usedQuantity =
-                                                (float) (
-                                                    $usageTotals->get(
-                                                        $item->id,
-                                                        0
-                                                    )
-                                                );
+                                            $usedQuantity = (float) (
+                                                $usageTotals->get($item->id, 0)
+                                            );
 
                                             $productAvailable =
                                                 $item->product
@@ -1013,6 +973,7 @@
                                                     type="hidden"
                                                     name="items[{{ $index }}][contract_item_id]"
                                                     value="{{ $item->id }}"
+                                                    data-ccu-item-id
                                                 >
 
                                             </td>
@@ -1020,32 +981,24 @@
                                             <td>
 
                                                 <strong class="ccu-part-name">
-
                                                     {{ $item->part_name }}
-
                                                 </strong>
 
                                                 <span class="ccu-part-meta">
-
                                                     WAF No:
                                                     {{ $item->part_number }}
-
                                                 </span>
 
                                                 <span class="ccu-part-meta">
-
                                                     Customer No:
                                                     {{ $item->customer_part_number ?: '-' }}
-
                                                 </span>
 
                                                 @if(!$productAvailable)
 
                                                     <small class="ccu-error">
-
                                                         Produk tidak tersedia
                                                         untuk transaksi stok.
-
                                                     </small>
 
                                                 @endif
@@ -1053,27 +1006,15 @@
                                             </td>
 
                                             <td>
-
-                                                {{ $formatQty(
-                                                    $item->required_quantity
-                                                ) }}
-
+                                                {{ $formatQty($item->required_quantity) }}
                                             </td>
 
                                             <td>
-
-                                                {{ $formatQty(
-                                                    $shippedQuantity
-                                                ) }}
-
+                                                {{ $formatQty($shippedQuantity) }}
                                             </td>
 
                                             <td>
-
-                                                {{ $formatQty(
-                                                    $usedQuantity
-                                                ) }}
-
+                                                {{ $formatQty($usedQuantity) }}
                                             </td>
 
                                             <td>
@@ -1082,17 +1023,13 @@
                                                     class="ccu-stock-value"
                                                     data-ccu-stock
                                                 >
-
                                                     -
-
                                                 </span>
 
                                             </td>
 
                                             <td>
-
                                                 {{ $item->unit ?: '-' }}
-
                                             </td>
 
                                             <td>
@@ -1107,10 +1044,7 @@
                                                     step="0.0001"
                                                     inputmode="decimal"
                                                     value="{{ $productAvailable
-                                                        ? $oldQuantities->get(
-                                                            $item->id,
-                                                            ''
-                                                        )
+                                                        ? $oldQuantities->get($item->id, '')
                                                         : '' }}"
                                                     placeholder="0"
                                                     @disabled(!$productAvailable)
@@ -1122,16 +1056,10 @@
                                                     hidden
                                                 ></small>
 
-                                                @error(
-                                                    'items.'
-                                                    . $index
-                                                    . '.quantity'
-                                                )
+                                                @error('items.' . $index . '.quantity')
 
                                                     <small class="ccu-error">
-
                                                         {{ $message }}
-
                                                     </small>
 
                                                 @enderror
@@ -1148,31 +1076,25 @@
 
                         </div>
 
-                        {{-- RINGKASAN PENGGUNAAN --}}
+                        {{-- RINGKASAN PENGGUNAAN MANUAL --}}
 
-                        <div class="ccu-summary">
+                        <div class="ccu-summary" id="ccuManualSummary">
 
                             <div class="ccu-summary-card">
 
                                 <span class="ccu-summary-label">
-
                                     Jenis Item Digunakan
-
                                 </span>
 
                                 <strong
                                     class="ccu-summary-value"
                                     id="ccuSelectedCount"
                                 >
-
                                     0
-
                                 </strong>
 
                                 <span class="ccu-summary-unit">
-
                                     Jenis item
-
                                 </span>
 
                             </div>
@@ -1180,18 +1102,14 @@
                             <div class="ccu-summary-card">
 
                                 <span class="ccu-summary-label">
-
                                     Total Qty Terpakai
-
                                 </span>
 
                                 <div
                                     class="ccu-summary-value ccu-summary-detail"
                                     id="ccuTotalQuantity"
                                 >
-
                                     0
-
                                 </div>
 
                             </div>
@@ -1206,35 +1124,25 @@
 
                 <div class="ccu-notice">
 
-                    <strong>
-
-                        Informasi Perubahan Stok
-
-                    </strong>
+                    <strong>Informasi Perubahan Stok</strong>
 
                     <div>
-
-                        Setelah Berita Acara disimpan,
+                        Setelah Berita Acara berhasil disimpan,
                         sistem akan mengurangi saldo stok
                         gudang customer sesuai Qty Terpakai.
-
                     </div>
 
                     <div>
-
                         Total Master Stock juga akan
                         berkurang dengan jumlah yang sama.
 
                         Stok gudang Consignment WAF
                         tidak berubah.
-
                     </div>
 
                     <div>
-
                         Jangan mencatat kembali pemakaian
                         yang sama melalui Stock Out manual.
-
                     </div>
 
                 </div>
@@ -1251,7 +1159,7 @@
                         required
                     >
 
-                    <span>
+                    <span id="ccuConfirmationText">
 
                         Saya telah memeriksa tanggal,
                         dokumen Berita Acara, gudang customer,
@@ -1267,9 +1175,7 @@
                 @error('confirmed')
 
                     <small class="ccu-error">
-
                         {{ $message }}
-
                     </small>
 
                 @enderror
@@ -1279,15 +1185,10 @@
                 <div class="ccu-footer">
 
                     <a
-                        href="{{ route(
-                            'consignment-contracts.show',
-                            $contract
-                        ) }}"
+                        href="{{ route('consignment-contracts.show', $contract) }}"
                         class="button button-ghost"
                     >
-
                         Batal
-
                     </a>
 
                     <button
@@ -1295,9 +1196,7 @@
                         class="button button-primary"
                         id="ccuSubmitButton"
                     >
-
                         Simpan Penggunaan Parts
-
                     </button>
 
                 </div>
@@ -1312,704 +1211,642 @@
 
 <script>
 
-    document.addEventListener(
-        'DOMContentLoaded',
-        function () {
+    document.addEventListener('DOMContentLoaded', function () {
 
-            const form =
-                document.getElementById(
-                    'ccuUsageForm'
-                );
+        const form = document.getElementById('ccuUsageForm');
 
-            if (!form) {
+        if (!form) {
+            return;
+        }
 
-                return;
+        const warehouse = document.getElementById('ccuWarehouse');
+
+        const documentInput = document.getElementById('ccuDocument');
+
+        const usageDate = document.getElementById('ccuUsageDate');
+
+        const reference = document.getElementById('ccuReference');
+
+        const selectedCount = document.getElementById('ccuSelectedCount');
+
+        const totalQuantity = document.getElementById('ccuTotalQuantity');
+
+        const submitButton = document.getElementById('ccuSubmitButton');
+
+        const confirmed = document.getElementById('ccuConfirmed');
+
+        const manualDate = document.getElementById('ccuManualDate');
+
+        const manualReference = document.getElementById('ccuManualReference');
+
+        const manualNotice = document.getElementById('ccuManualNotice');
+
+        const excelModeNotice = document.getElementById('ccuExcelModeNotice');
+
+        const excelItemsNotice = document.getElementById('ccuExcelItemsNotice');
+
+        const manualSummary = document.getElementById('ccuManualSummary');
+
+        const confirmationText = document.getElementById('ccuConfirmationText');
+
+        const rows = Array.from(
+            form.querySelectorAll('[data-ccu-row]')
+        );
+
+        const balances = @json($balancesByWarehouse);
+
+        let submitting = false;
+
+        /*
+        |--------------------------------------------------------------------------
+        | CEK MODE UPLOAD EXCEL
+        |--------------------------------------------------------------------------
+        */
+
+        function isExcelMode() {
+
+            const file = documentInput.files[0];
+
+            if (!file) {
+                return false;
             }
 
-            const warehouse =
-                document.getElementById(
-                    'ccuWarehouse'
-                );
+            return file.name.toLowerCase().endsWith('.xlsx');
+        }
 
-            const documentInput =
-                document.getElementById(
-                    'ccuDocument'
-                );
+        /*
+        |--------------------------------------------------------------------------
+        | FORMAT QUANTITY
+        |--------------------------------------------------------------------------
+        */
 
-            const selectedCount =
-                document.getElementById(
-                    'ccuSelectedCount'
-                );
+        function formatQty(value) {
 
-            const totalQuantity =
-                document.getElementById(
-                    'ccuTotalQuantity'
-                );
+            return new Intl.NumberFormat('id-ID', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 4
+            }).format(Number(value) || 0);
 
-            const submitButton =
-                document.getElementById(
-                    'ccuSubmitButton'
-                );
+        }
 
-            const confirmed =
-                document.getElementById(
-                    'ccuConfirmed'
-                );
+        function roundQty(value) {
+            return Math.round(Number(value) * 10000) / 10000;
+        }
 
-            const rows = Array.from(
+        /*
+        |--------------------------------------------------------------------------
+        | AMBIL SALDO GUDANG
+        |--------------------------------------------------------------------------
+        */
 
-                form.querySelectorAll(
-                    '[data-ccu-row]'
-                )
+        function getBalance(productId) {
 
+            if (!warehouse.value) {
+                return 0;
+            }
+
+            const warehouseBalances = balances[warehouse.value] || {};
+
+            return roundQty(
+                Number(warehouseBalances[productId] || 0)
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI PER BARIS
+        |--------------------------------------------------------------------------
+        */
+
+        function setRowError(row, message) {
+
+            const input = row.querySelector('[data-ccu-quantity]');
+
+            const error = row.querySelector('[data-ccu-row-error]');
+
+            input.classList.toggle(
+                'ccu-input-invalid',
+                Boolean(message)
             );
 
-            /*
-            |--------------------------------------------------------------------------
-            | DATA SALDO DARI CONTROLLER
-            |--------------------------------------------------------------------------
-            */
+            error.textContent = message || '';
 
-            const balances =
-                @json($balancesByWarehouse);
+            error.hidden = !message;
+        }
 
-            let submitting = false;
+        function validateRow(row) {
 
-            /*
-            |--------------------------------------------------------------------------
-            | FORMAT QUANTITY
-            |--------------------------------------------------------------------------
-            */
+            const input = row.querySelector('[data-ccu-quantity]');
 
-            function formatQty(value) {
-
-                return new Intl.NumberFormat(
-                    'id-ID',
-                    {
-                        minimumFractionDigits: 0,
-                        maximumFractionDigits: 4
-                    }
-                ).format(
-
-                    Number(value) || 0
-
-                );
-            }
-
-            function roundQty(value) {
-
-                return Math.round(
-
-                    Number(value) * 10000
-
-                ) / 10000;
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | AMBIL SALDO GUDANG
-            |--------------------------------------------------------------------------
-            */
-
-            function getBalance(productId) {
-
-                if (!warehouse.value) {
-
-                    return 0;
-                }
-
-                const warehouseBalances =
-                    balances[warehouse.value] || {};
-
-                return roundQty(
-
-                    Number(
-                        warehouseBalances[productId]
-                        || 0
-                    )
-
-                );
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | VALIDASI PER BARIS
-            |--------------------------------------------------------------------------
-            */
-
-            function setRowError(row, message) {
-
-                const input =
-                    row.querySelector(
-                        '[data-ccu-quantity]'
-                    );
-
-                const error =
-                    row.querySelector(
-                        '[data-ccu-row-error]'
-                    );
-
-                input.classList.toggle(
-
-                    'ccu-input-invalid',
-
-                    Boolean(message)
-
-                );
-
-                error.textContent =
-                    message || '';
-
-                error.hidden =
-                    !message;
-            }
-
-            function validateRow(row) {
-
-                const input =
-                    row.querySelector(
-                        '[data-ccu-quantity]'
-                    );
-
-                if (input.disabled) {
-
-                    setRowError(row, '');
-
-                    return true;
-                }
-
-                if (
-                    input.validity.badInput
-                    || input.validity.stepMismatch
-                ) {
-
-                    setRowError(
-
-                        row,
-
-                        'Masukkan quantity yang valid, maksimal 4 angka desimal.'
-
-                    );
-
-                    return false;
-                }
-
-                const quantity =
-                    Number(input.value || 0);
-
-                const available =
-                    Math.max(
-
-                        0,
-
-                        getBalance(
-                            row.dataset.productId
-                        )
-
-                    );
-
-                if (
-                    !Number.isFinite(quantity)
-                    || quantity < 0
-                ) {
-
-                    setRowError(
-
-                        row,
-
-                        'Qty tidak valid.'
-
-                    );
-
-                    return false;
-                }
-
-                if (quantity > 99999999) {
-
-                    setRowError(
-
-                        row,
-
-                        'Qty melebihi batas maksimal.'
-
-                    );
-
-                    return false;
-                }
-
-                if (
-                    roundQty(quantity)
-                        > available
-                ) {
-
-                    setRowError(
-
-                        row,
-
-                        'Qty melebihi saldo stok.'
-
-                    );
-
-                    return false;
-                }
+            if (isExcelMode() || input.disabled) {
 
                 setRowError(row, '');
 
                 return true;
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | UPDATE RINGKASAN
-            |--------------------------------------------------------------------------
-            */
+            if (
+                input.validity.badInput
+                || input.validity.stepMismatch
+            ) {
 
-            function updateSummary() {
+                setRowError(
+                    row,
+                    'Masukkan quantity yang valid, maksimal 4 angka desimal.'
+                );
 
-                let count = 0;
+                return false;
+            }
 
-                const quantitiesByUnit =
-                    new Map();
+            const quantity = Number(input.value || 0);
 
-                let allValid = true;
+            const available = Math.max(
+                0,
+                getBalance(row.dataset.productId)
+            );
 
-                rows.forEach(function (row) {
+            if (!Number.isFinite(quantity) || quantity < 0) {
 
-                    const input =
-                        row.querySelector(
-                            '[data-ccu-quantity]'
-                        );
+                setRowError(row, 'Qty tidak valid.');
 
-                    const quantity =
-                        Number(input.value || 0);
+                return false;
+            }
 
-                    if (!validateRow(row)) {
+            if (quantity > 99999999) {
 
-                        allValid = false;
+                setRowError(row, 'Qty melebihi batas maksimal.');
 
-                    }
+                return false;
+            }
 
-                    if (
-                        input.disabled
-                        || !Number.isFinite(quantity)
-                        || quantity <= 0
-                    ) {
+            if (roundQty(quantity) > available) {
 
-                        return;
-                    }
+                setRowError(row, 'Qty melebihi saldo stok.');
 
-                    count++;
+                return false;
+            }
 
-                    const unit =
-                        row.dataset.unit || 'Unit';
+            setRowError(row, '');
 
-                    quantitiesByUnit.set(
+            return true;
+        }
 
-                        unit,
+        /*
+        |--------------------------------------------------------------------------
+        | UPDATE RINGKASAN
+        |--------------------------------------------------------------------------
+        */
 
-                        roundQty(
+        function updateSummary() {
 
-                            (quantitiesByUnit.get(unit) || 0)
+            if (isExcelMode()) {
 
-                            + quantity
+                selectedCount.textContent = '-';
 
-                        )
-
-                    );
-                });
-
-                selectedCount.textContent =
-                    String(count);
-
-                totalQuantity.textContent = '';
-
-                if (quantitiesByUnit.size === 0) {
-
-                    totalQuantity.textContent = '0';
-
-                } else {
-
-                    quantitiesByUnit.forEach(
-                        function (quantity, unit) {
-
-                            const line =
-                                document.createElement('div');
-
-                            line.textContent =
-
-                                formatQty(quantity)
-
-                                + ' '
-
-                                + unit;
-
-                            totalQuantity.appendChild(line);
-                        }
-                    );
-                }
+                totalQuantity.textContent = 'Dibaca dari Excel';
 
                 return {
-
-                    count: count,
-
-                    valid: allValid
-
+                    count: 0,
+                    valid: true
                 };
             }
 
-            /*
-            |--------------------------------------------------------------------------
-            | UPDATE SALDO BERDASARKAN GUDANG
-            |--------------------------------------------------------------------------
-            */
+            let count = 0;
 
-            function updateStockBalances() {
+            let allValid = true;
 
-                rows.forEach(function (row) {
-
-                    const balanceDisplay =
-                        row.querySelector(
-                            '[data-ccu-stock]'
-                        );
-
-                    const input =
-                        row.querySelector(
-                            '[data-ccu-quantity]'
-                        );
-
-                    const active =
-                        row.dataset.productActive === '1';
-
-                    if (!warehouse.value) {
-
-                        balanceDisplay.textContent = '-';
-
-                        balanceDisplay.classList.remove(
-                            'is-empty'
-                        );
-
-                        input.disabled = true;
-
-                        return;
-                    }
-
-                    const available =
-                        getBalance(
-                            row.dataset.productId
-                        );
-
-                    balanceDisplay.textContent =
-                        formatQty(available);
-
-                    balanceDisplay.classList.toggle(
-
-                        'is-empty',
-
-                        available <= 0
-
-                    );
-
-                    input.max = String(
-
-                        Math.min(
-
-                            99999999,
-
-                            Math.max(0, available)
-
-                        )
-
-                    );
-
-                    input.disabled = !active;
-
-                    if (!active) {
-
-                        input.value = '';
-
-                    }
-
-                    validateRow(row);
-
-                });
-
-                updateSummary();
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | VALIDASI DOKUMEN
-            |--------------------------------------------------------------------------
-            */
-
-            function validateDocument() {
-
-                documentInput.setCustomValidity('');
-
-                const file =
-                    documentInput.files[0];
-
-                if (!file) {
-
-                    return false;
-                }
-
-                const allowedExtensions = [
-
-                    'pdf',
-
-                    'jpg',
-
-                    'jpeg',
-
-                    'png'
-
-                ];
-
-                const extension =
-
-                    file.name
-                        .split('.')
-                        .pop()
-                        .toLowerCase();
-
-                if (
-                    !allowedExtensions.includes(
-                        extension
-                    )
-                ) {
-
-                    documentInput.setCustomValidity(
-
-                        'Format file harus PDF, JPG, JPEG atau PNG.'
-
-                    );
-
-                    return false;
-                }
-
-                if (
-                    file.size > 10 * 1024 * 1024
-                ) {
-
-                    documentInput.setCustomValidity(
-
-                        'Ukuran file maksimal 10 MB.'
-
-                    );
-
-                    return false;
-                }
-
-                return true;
-            }
-
-            /*
-            |--------------------------------------------------------------------------
-            | EVENT GUDANG
-            |--------------------------------------------------------------------------
-            */
-
-            warehouse.addEventListener(
-
-                'change',
-
-                function () {
-
-                    confirmed.checked = false;
-
-                    updateStockBalances();
-
-                }
-
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | EVENT QUANTITY
-            |--------------------------------------------------------------------------
-            */
+            const quantitiesByUnit = new Map();
 
             rows.forEach(function (row) {
 
-                const input =
-                    row.querySelector(
-                        '[data-ccu-quantity]'
-                    );
+                const input = row.querySelector('[data-ccu-quantity]');
 
-                input.addEventListener(
+                const quantity = Number(input.value || 0);
 
-                    'input',
+                if (!validateRow(row)) {
+                    allValid = false;
+                }
 
-                    function () {
+                if (
+                    input.disabled
+                    || !Number.isFinite(quantity)
+                    || quantity <= 0
+                ) {
+                    return;
+                }
 
-                        confirmed.checked = false;
+                count++;
 
-                        updateSummary();
+                const unit = row.dataset.unit || 'Unit';
 
-                    }
-
+                quantitiesByUnit.set(
+                    unit,
+                    roundQty(
+                        (quantitiesByUnit.get(unit) || 0) + quantity
+                    )
                 );
 
             });
 
-            /*
-            |--------------------------------------------------------------------------
-            | EVENT UPLOAD
-            |--------------------------------------------------------------------------
-            */
+            selectedCount.textContent = String(count);
 
-            documentInput.addEventListener(
+            totalQuantity.textContent = '';
 
-                'change',
+            if (quantitiesByUnit.size === 0) {
 
-                function () {
+                totalQuantity.textContent = '0';
 
-                    confirmed.checked = false;
+            } else {
 
-                    if (!validateDocument()) {
+                quantitiesByUnit.forEach(function (quantity, unit) {
 
-                        documentInput.reportValidity();
+                    const line = document.createElement('div');
 
-                    }
-                }
+                    line.textContent = formatQty(quantity) + ' ' + unit;
 
-            );
+                    totalQuantity.appendChild(line);
 
-            /*
-            |--------------------------------------------------------------------------
-            | SUBMIT FORM
-            |--------------------------------------------------------------------------
-            */
+                });
 
-            form.addEventListener(
+            }
 
-                'submit',
+            return {
+                count: count,
+                valid: allValid
+            };
+        }
 
-                function (event) {
+        /*
+        |--------------------------------------------------------------------------
+        | UPDATE SALDO STOK
+        |--------------------------------------------------------------------------
+        */
 
-                    if (submitting) {
+        function updateStockBalances() {
 
-                        event.preventDefault();
+            const excelMode = isExcelMode();
 
-                        return;
-                    }
+            rows.forEach(function (row) {
 
-                    if (!warehouse.value) {
+                const balanceDisplay = row.querySelector('[data-ccu-stock]');
 
-                        event.preventDefault();
+                const input = row.querySelector('[data-ccu-quantity]');
 
-                        alert(
+                const itemId = row.querySelector('[data-ccu-item-id]');
 
-                            'Silakan pilih gudang customer.'
+                const active = row.dataset.productActive === '1';
 
-                        );
+                itemId.disabled = excelMode;
 
-                        warehouse.focus();
+                const available = warehouse.value
+                    ? getBalance(row.dataset.productId)
+                    : 0;
 
-                        return;
-                    }
+                if (!warehouse.value) {
 
-                    if (!validateDocument()) {
+                    balanceDisplay.textContent = '-';
 
-                        event.preventDefault();
+                    balanceDisplay.classList.remove('is-empty');
 
-                        documentInput.reportValidity();
+                } else {
 
-                        return;
-                    }
+                    balanceDisplay.textContent = formatQty(available);
 
-                    const result =
-                        updateSummary();
-
-                    if (!result.valid) {
-
-                        event.preventDefault();
-
-                        alert(
-
-                            'Periksa kembali Qty Terpakai. '
-
-                            + 'Pastikan tidak melebihi saldo stok customer.'
-
-                        );
-
-                        return;
-                    }
-
-                    if (result.count < 1) {
-
-                        event.preventDefault();
-
-                        alert(
-
-                            'Isi Qty Terpakai pada minimal satu item parts.'
-
-                        );
-
-                        return;
-                    }
-
-                    if (!confirmed.checked) {
-
-                        event.preventDefault();
-
-                        alert(
-
-                            'Silakan centang konfirmasi penggunaan parts.'
-
-                        );
-
-                        return;
-                    }
-
-                    const confirmation =
-                        window.confirm(
-
-                            'Simpan Berita Acara Pemakaian untuk '
-
-                            + result.count
-
-                            + ' jenis item parts?\n\n'
-
-                            + 'Saldo stok customer dan Master Stock '
-
-                            + 'akan dikurangi sesuai Qty Terpakai.\n\n'
-
-                            + 'Pastikan data sudah benar dan belum '
-
-                            + 'pernah dicatat sebelumnya.'
-
-                        );
-
-                    if (!confirmation) {
-
-                        event.preventDefault();
-
-                        return;
-                    }
-
-                    submitting = true;
-
-                    submitButton.disabled = true;
-
-                    submitButton.textContent =
-                        'Menyimpan Penggunaan Parts...';
+                    balanceDisplay.classList.toggle(
+                        'is-empty',
+                        available <= 0
+                    );
 
                 }
 
-            );
+                input.max = String(
+                    Math.min(
+                        99999999,
+                        Math.max(0, available)
+                    )
+                );
 
-            /*
-            |--------------------------------------------------------------------------
-            | INITIAL LOAD
-            |--------------------------------------------------------------------------
-            */
+                input.disabled =
+                    excelMode
+                    || !warehouse.value
+                    || !active;
+
+                input.placeholder = excelMode
+                    ? 'Excel'
+                    : '0';
+
+                if (!active) {
+                    input.value = '';
+                }
+
+                validateRow(row);
+
+            });
+
+            updateSummary();
+
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | SESUAIKAN FORM DENGAN JENIS DOKUMEN
+        |--------------------------------------------------------------------------
+        */
+
+        function updateInputMode() {
+
+            const excelMode = isExcelMode();
+
+            manualDate.hidden = excelMode;
+
+            manualReference.hidden = excelMode;
+
+            usageDate.disabled = excelMode;
+
+            usageDate.required = !excelMode;
+
+            reference.disabled = excelMode;
+
+            manualNotice.hidden = excelMode;
+
+            manualSummary.hidden = excelMode;
+
+            excelModeNotice.hidden = !excelMode;
+
+            excelItemsNotice.hidden = !excelMode;
+
+            if (excelMode) {
+
+                confirmationText.textContent =
+                    'Saya telah memeriksa isi file Excel, '
+                    + 'tanggal, nomor dokumen, gudang customer, '
+                    + 'item parts dan jumlah pemakaian. '
+                    + 'Penggunaan ini belum pernah dicatat sebelumnya.';
+
+                submitButton.textContent = 'Import dan Simpan Penggunaan';
+
+            } else {
+
+                confirmationText.textContent =
+                    'Saya telah memeriksa tanggal, dokumen '
+                    + 'Berita Acara, gudang customer, item parts '
+                    + 'dan jumlah pemakaian. Penggunaan ini '
+                    + 'belum pernah dicatat sebelumnya.';
+
+                submitButton.textContent = 'Simpan Penggunaan Parts';
+
+            }
+
+            updateStockBalances();
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | VALIDASI DOKUMEN
+        |--------------------------------------------------------------------------
+        */
+
+        function validateDocument() {
+
+            documentInput.setCustomValidity('');
+
+            const file = documentInput.files[0];
+
+            if (!file) {
+                return false;
+            }
+
+            const allowedExtensions = [
+                'xlsx',
+                'pdf',
+                'jpg',
+                'jpeg',
+                'png'
+            ];
+
+            const extension = file.name
+                .split('.')
+                .pop()
+                .toLowerCase();
+
+            if (!allowedExtensions.includes(extension)) {
+
+                documentInput.setCustomValidity(
+                    'Format file harus Excel (.xlsx), PDF, JPG, JPEG atau PNG.'
+                );
+
+                return false;
+            }
+
+            if (file.size > 10 * 1024 * 1024) {
+
+                documentInput.setCustomValidity(
+                    'Ukuran file maksimal 10 MB.'
+                );
+
+                return false;
+            }
+
+            return true;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | EVENT GUDANG
+        |--------------------------------------------------------------------------
+        */
+
+        warehouse.addEventListener('change', function () {
+
+            confirmed.checked = false;
 
             updateStockBalances();
 
-        }
-    );
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | EVENT QTY MANUAL
+        |--------------------------------------------------------------------------
+        */
+
+        rows.forEach(function (row) {
+
+            const input = row.querySelector('[data-ccu-quantity]');
+
+            input.addEventListener('input', function () {
+
+                confirmed.checked = false;
+
+                updateSummary();
+
+            });
+
+        });
+
+        usageDate.addEventListener('change', function () {
+            confirmed.checked = false;
+        });
+
+        reference.addEventListener('input', function () {
+            confirmed.checked = false;
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | EVENT UPLOAD FILE
+        |--------------------------------------------------------------------------
+        */
+
+        documentInput.addEventListener('change', function () {
+
+            confirmed.checked = false;
+
+            updateInputMode();
+
+            if (!validateDocument()) {
+                documentInput.reportValidity();
+            }
+
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | SUBMIT FORM
+        |--------------------------------------------------------------------------
+        */
+
+        form.addEventListener('submit', function (event) {
+
+            if (submitting) {
+
+                event.preventDefault();
+
+                return;
+            }
+
+            if (!warehouse.value) {
+
+                event.preventDefault();
+
+                alert('Silakan pilih gudang customer.');
+
+                warehouse.focus();
+
+                return;
+            }
+
+            if (!validateDocument()) {
+
+                event.preventDefault();
+
+                documentInput.reportValidity();
+
+                return;
+            }
+
+            const excelMode = isExcelMode();
+
+            let confirmationMessage = '';
+
+            /*
+            |--------------------------------------------------------------
+            | MODE EXCEL OTOMATIS
+            |--------------------------------------------------------------
+            */
+
+            if (excelMode) {
+
+                confirmationMessage =
+                    'Import dan simpan Berita Acara dari file Excel?\n\n'
+                    + 'Sistem akan membaca tanggal, nomor dokumen, '
+                    + 'nomor part dan Qty Pemakaian dari Excel.\n\n'
+                    + 'Jika data valid, saldo gudang customer '
+                    + 'dan Master Stock akan dikurangi '
+                    + 'sesuai jumlah pemakaian.\n\n'
+                    + 'Pastikan dokumen belum pernah dicatat sebelumnya.';
+
+            } else {
+
+                /*
+                |----------------------------------------------------------
+                | MODE INPUT MANUAL
+                |----------------------------------------------------------
+                */
+
+                const result = updateSummary();
+
+                if (!result.valid) {
+
+                    event.preventDefault();
+
+                    alert(
+                        'Periksa kembali Qty Terpakai. '
+                        + 'Pastikan tidak melebihi saldo stok customer.'
+                    );
+
+                    return;
+                }
+
+                if (result.count < 1) {
+
+                    event.preventDefault();
+
+                    alert(
+                        'Isi Qty Terpakai pada minimal satu item parts.'
+                    );
+
+                    return;
+                }
+
+                confirmationMessage =
+                    'Simpan Berita Acara Pemakaian untuk '
+                    + result.count
+                    + ' jenis item parts?\n\n'
+                    + 'Saldo stok customer dan Master Stock '
+                    + 'akan dikurangi sesuai Qty Terpakai.\n\n'
+                    + 'Pastikan data sudah benar dan belum '
+                    + 'pernah dicatat sebelumnya.';
+
+            }
+
+            if (!confirmed.checked) {
+
+                event.preventDefault();
+
+                alert(
+                    'Silakan centang konfirmasi penggunaan parts.'
+                );
+
+                return;
+            }
+
+            if (!window.confirm(confirmationMessage)) {
+
+                event.preventDefault();
+
+                return;
+            }
+
+            submitting = true;
+
+            submitButton.disabled = true;
+
+            submitButton.textContent = excelMode
+                ? 'Memproses File Excel...'
+                : 'Menyimpan Penggunaan Parts...';
+
+        });
+
+        /*
+        |--------------------------------------------------------------------------
+        | INITIAL LOAD
+        |--------------------------------------------------------------------------
+        */
+
+        updateInputMode();
+
+    });
 
 </script>
 

@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
+
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     <title>@yield('title', 'Dashboard') - {{ $brandName }}</title>
 
-    <link
-        rel="icon"
-        href="{{ $brandFaviconDataUri ?: asset('favicon.ico') }}"
-    >
+    <link rel="icon"
+          href="{{ $brandFaviconDataUri ?: asset('favicon.ico') }}">
 
     @vite([
         'resources/css/app.css',
@@ -18,12 +18,6 @@
     ])
 
     <style>
-
-        /*
-        |--------------------------------------------------------------------------
-        | MASTER STOCK SUBMENU
-        |--------------------------------------------------------------------------
-        */
 
         .master-stock-nav {
             width: 100%;
@@ -87,17 +81,38 @@
 
 <body>
 
+@php
+
+    $user = auth()->user();
+
+    $canManageInventory =
+        $user->canAccess('inventory.manage');
+
+    $canViewConsignment =
+        $user->canAccess('consignment.view');
+
+    $canManageConsignment =
+        $user->canAccess('consignment.manage');
+
+    $canViewAllStock =
+        $canManageInventory && $canViewConsignment;
+
+    $canConsignmentStockIn =
+        $user->canAccess('consignment.stock_in');
+
+    $canConsignmentStockOut =
+        $user->canAccess('consignment.stock_out');
+
+@endphp
+
 <div class="app-shell">
 
     <aside class="sidebar" id="sidebar">
 
-        <a
-            class="brand"
-            href="{{ url(auth()->user()->homePath()) }}"
-        >
-            <span
-                class="brand-mark {{ $brandLogoDataUri ? 'has-image' : '' }}"
-            >
+        <a class="brand" href="{{ url($user->homePath()) }}">
+
+            <span class="brand-mark {{ $brandLogoDataUri ? 'has-image' : '' }}">
+
                 @if($brandLogoDataUri)
 
                     <img
@@ -129,7 +144,7 @@
 
             {{-- DASHBOARD --}}
 
-            @if(auth()->user()->canAccess('dashboard.view'))
+            @if($user->canAccess('dashboard.view'))
 
                 <a
                     href="{{ route('dashboard') }}"
@@ -144,21 +159,9 @@
 
             @endif
 
-            {{--
-            |--------------------------------------------------------------------------
-            | MASTER STOCK
-            |--------------------------------------------------------------------------
-            |
-            | Menu laporan persediaan:
-            | - Semua Stok
-            | - Stock Normal
-            | - Stock Consignment WAF
-            |
-            | Tidak mengubah transaksi persediaan.
-            |--------------------------------------------------------------------------
-            --}}
+            {{-- MASTER STOCK --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canManageInventory || $canViewConsignment)
 
                 @php
 
@@ -175,22 +178,16 @@
                     @if($masterStockActive) open @endif
                 >
 
-                    <summary
-                        class="nav-item {{ $masterStockActive ? 'active' : '' }}"
-                    >
+                    <summary class="nav-item {{ $masterStockActive ? 'active' : '' }}">
 
                         <span class="nav-icon">&#9638;</span>
 
                         <span class="master-stock-menu-text">
-
                             Master Stock
-
                         </span>
 
                         <span class="master-stock-arrow">
-
                             &#9662;
-
                         </span>
 
                     </summary>
@@ -199,73 +196,79 @@
 
                         {{-- SEMUA STOK --}}
 
-                        <a
-                            href="{{ route('master-stock.index') }}"
-                            class="nav-item {{
-                                $masterStockActive &&
-                                $activeStockReport === 'all'
-                                    ? 'active'
-                                    : ''
-                            }}"
-                        >
+                        @if($canViewAllStock)
 
-                            <span class="master-stock-submenu-icon">
+                            <a
+                                href="{{ route('master-stock.index') }}"
+                                class="nav-item {{
+                                    $masterStockActive
+                                    && $activeStockReport === 'all'
+                                        ? 'active'
+                                        : ''
+                                }}"
+                            >
 
-                                &#9679;
+                                <span class="master-stock-submenu-icon">
+                                    &#9679;
+                                </span>
 
-                            </span>
+                                Semua Stok
 
-                            Semua Stok
+                            </a>
 
-                        </a>
+                        @endif
 
                         {{-- STOCK NORMAL --}}
 
-                        <a
-                            href="{{ route('master-stock.index', [
-                                'report' => 'normal'
-                            ]) }}"
-                            class="nav-item {{
-                                $masterStockActive &&
-                                $activeStockReport === 'normal'
-                                    ? 'active'
-                                    : ''
-                            }}"
-                        >
+                        @if($canManageInventory)
 
-                            <span class="master-stock-submenu-icon">
+                            <a
+                                href="{{ route('master-stock.index', [
+                                    'report' => 'normal'
+                                ]) }}"
+                                class="nav-item {{
+                                    $masterStockActive
+                                    && $activeStockReport === 'normal'
+                                        ? 'active'
+                                        : ''
+                                }}"
+                            >
 
-                                &#9679;
+                                <span class="master-stock-submenu-icon">
+                                    &#9679;
+                                </span>
 
-                            </span>
+                                Stock Normal
 
-                            Stock Normal
+                            </a>
 
-                        </a>
+                        @endif
 
                         {{-- STOCK CONSIGNMENT WAF --}}
 
-                        <a
-                            href="{{ route('master-stock.index', [
-                                'report' => 'consignment_waf'
-                            ]) }}"
-                            class="nav-item {{
-                                $masterStockActive &&
-                                $activeStockReport === 'consignment_waf'
-                                    ? 'active'
-                                    : ''
-                            }}"
-                        >
+                        @if($canViewConsignment)
 
-                            <span class="master-stock-submenu-icon">
+                            <a
+                                href="{{ route('master-stock.index', [
+                                    'report' => 'consignment_waf'
+                                ]) }}"
+                                class="nav-item {{
+                                    $masterStockActive
+                                    && $activeStockReport === 'consignment_waf'
+                                        ? 'active'
+                                        : ''
+                                }}"
+                            >
 
-                                &#9679;
+                                <span class="master-stock-submenu-icon">
+                                    &#9679;
+                                </span>
 
-                            </span>
+                                Stock Consignment WAF
 
-                            Stock Consignment WAF
+                            </a>
 
-                        </a>
+                        @endif
 
                     </div>
 
@@ -273,9 +276,9 @@
 
             @endif
 
-            {{-- STOCK MASUK --}}
+            {{-- STOCK MASUK NORMAL --}}
 
-            @if(auth()->user()->canAccess('inventory.stock_in'))
+            @if($user->canAccess('inventory.stock_in'))
 
                 <a
                     href="{{ route('stock.in.create') }}"
@@ -290,9 +293,9 @@
 
             @endif
 
-            {{-- STOCK KELUAR --}}
+            {{-- STOCK KELUAR NORMAL --}}
 
-            @if(auth()->user()->canAccess('inventory.stock_out'))
+            @if($user->canAccess('inventory.stock_out'))
 
                 <a
                     href="{{ route('stock.out.create') }}"
@@ -307,13 +310,101 @@
 
             @endif
 
+            {{-- STOCK CONSIGNMENT WAF --}}
+
+            @if($canConsignmentStockIn || $canConsignmentStockOut)
+
+                @php
+
+                    $consignmentStockActive =
+                        request()->routeIs('consignment.stock.*');
+
+                @endphp
+
+                <details
+                    class="master-stock-nav"
+                    @if($consignmentStockActive) open @endif
+                >
+
+                    <summary class="nav-item {{ $consignmentStockActive ? 'active' : '' }}">
+
+                        <span class="nav-icon">&#8644;</span>
+
+                        <span class="master-stock-menu-text">
+                            Stock Consignment WAF
+                        </span>
+
+                        <span class="master-stock-arrow">
+                            &#9662;
+                        </span>
+
+                    </summary>
+
+                    <div class="master-stock-submenu">
+
+                        {{-- STOCK MASUK CONSIGNMENT --}}
+
+                        @if($canConsignmentStockIn)
+
+                            <a
+                                href="{{ route('consignment.stock.in.create') }}"
+                                class="nav-item {{
+                                    request()->routeIs('consignment.stock.in.*')
+                                        ? 'active'
+                                        : ''
+                                }}"
+                            >
+
+                                <span class="master-stock-submenu-icon">
+                                    &#9679;
+                                </span>
+
+                                Stock Masuk
+
+                            </a>
+
+                        @endif
+
+                        {{-- STOCK KELUAR CONSIGNMENT --}}
+
+                        @if($canConsignmentStockOut)
+
+                            <a
+                                href="{{ route('consignment.stock.out.create') }}"
+                                class="nav-item {{
+                                    request()->routeIs('consignment.stock.out.*')
+                                        ? 'active'
+                                        : ''
+                                }}"
+                            >
+
+                                <span class="master-stock-submenu-icon">
+                                    &#9679;
+                                </span>
+
+                                Stock Keluar
+
+                            </a>
+
+                        @endif
+
+                    </div>
+
+                </details>
+
+            @endif
+
             {{-- LABEL BARCODE --}}
 
-            @if(auth()->user()->canAccess('labels.create'))
+            @if($user->canAccess('labels.create'))
 
                 <a
                     href="{{ route('labels.create') }}"
-                    class="nav-item {{ request()->routeIs('labels.create', 'labels.show') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('labels.create', 'labels.show')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9635;</span>
@@ -326,11 +417,15 @@
 
             {{-- BULK PRINT --}}
 
-            @if(auth()->user()->canAccess('labels.view'))
+            @if($user->canAccess('labels.view'))
 
                 <a
                     href="{{ route('labels.index') }}"
-                    class="nav-item {{ request()->routeIs('labels.index') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('labels.index')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9638;</span>
@@ -343,11 +438,15 @@
 
             {{-- DELIVERY ORDER --}}
 
-            @if(auth()->user()->canAccess('delivery_orders.view'))
+            @if($user->canAccess('delivery_orders.view'))
 
                 <a
                     href="{{ route('delivery-orders.index') }}"
-                    class="nav-item {{ request()->routeIs('delivery-orders.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('delivery-orders.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9636;</span>
@@ -360,11 +459,15 @@
 
             {{-- INVENTORY --}}
 
-            @if(auth()->user()->canAccess('products.view'))
+            @if($user->canAccess('products.view'))
 
                 <a
                     href="{{ route('products.index') }}"
-                    class="nav-item {{ request()->routeIs('products.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('products.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9671;</span>
@@ -377,11 +480,15 @@
 
             {{-- KATEGORI PRODUK --}}
 
-            @if(auth()->user()->canAccess('products.view'))
+            @if($user->canAccess('products.view'))
 
                 <a
                     href="{{ route('product-categories.index') }}"
-                    class="nav-item {{ request()->routeIs('product-categories.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('product-categories.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9639;</span>
@@ -394,11 +501,15 @@
 
             {{-- MASTER GUDANG --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canManageInventory)
 
                 <a
                     href="{{ route('warehouses.index') }}"
-                    class="nav-item {{ request()->routeIs('warehouses.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('warehouses.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9637;</span>
@@ -411,11 +522,15 @@
 
             {{-- MASTER EKSPEDISI --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canManageInventory)
 
                 <a
                     href="{{ route('expeditions.index') }}"
-                    class="nav-item {{ request()->routeIs('expeditions.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('expeditions.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9992;</span>
@@ -426,13 +541,17 @@
 
             @endif
 
-            {{-- PEMBELIAN & BIAYA: SATU MENU --}}
+            {{-- PEMBELIAN & BIAYA --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canManageInventory)
 
                 <a
                     href="{{ route('operational-masters.index') }}"
-                    class="nav-item {{ request()->routeIs('operational-masters.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('operational-masters.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9783;</span>
@@ -445,11 +564,16 @@
 
             {{-- STOCK CONSIGNMENT CUSTOMER --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canViewConsignment || $canManageConsignment)
 
                 <a
                     href="{{ route('consignment-customer.index') }}"
-                    class="nav-item {{ request()->routeIs('consignment-customer.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs(
+                            'consignment-customer.*',
+                            'consignment-contracts.*'
+                        ) ? 'active' : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#8644;</span>
@@ -460,27 +584,59 @@
 
             @endif
 
-            {{--
-            |--------------------------------------------------------------------------
-            | OUTSTANDING PARTS
-            |--------------------------------------------------------------------------
-            | Monitoring permintaan parts customer:
-            | - Normal
-            | - Consignment
-            |
-            | Menampilkan:
-            | - Qty Requested
-            | - Qty Supplied
-            | - Qty Outstanding
-            | - Status Pending / Partial / Completed
-            |--------------------------------------------------------------------------
-            --}}
+            {{-- OUTSTANDING PO CONSIGNMENT --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canViewConsignment || $canManageConsignment)
+
+                <a
+                    href="{{ route('consignment-purchase-orders.index') }}"
+                    class="nav-item {{
+                        request()->routeIs('consignment-purchase-orders.*')
+                            ? 'active'
+                            : ''
+                    }}"
+                >
+
+                    <span class="nav-icon">&#9636;</span>
+
+                    Outstanding PO
+
+                </a>
+
+            @endif
+
+            {{-- FORECAST VS ACTUAL USAGE --}}
+
+            @if($canViewConsignment || $canManageConsignment)
+
+                <a
+                    href="{{ route('consignment-forecasts.index') }}"
+                    class="nav-item {{
+                        request()->routeIs('consignment-forecasts.*')
+                            ? 'active'
+                            : ''
+                    }}"
+                >
+
+                    <span class="nav-icon">&#9650;</span>
+
+                    Forecast vs Actual Usage
+
+                </a>
+
+            @endif
+
+            {{-- OUTSTANDING PARTS --}}
+
+            @if($canManageInventory)
 
                 <a
                     href="{{ route('outstanding-parts.index') }}"
-                    class="nav-item {{ request()->routeIs('outstanding-parts.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('outstanding-parts.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9636;</span>
@@ -491,27 +647,17 @@
 
             @endif
 
-            {{--
-            |--------------------------------------------------------------------------
-            | OUTSTANDING DELIVERY ORDER
-            |--------------------------------------------------------------------------
-            | Monitoring pengembalian dokumen DO asli.
-            |
-            | Menampilkan:
-            | - DO belum dicatat status dokumennya
-            | - DO asli belum kembali ke kantor
-            | - DO asli sudah diterima kantor
-            | - Histori pengembalian dokumen
-            |
-            | Tidak mengubah transaksi pengiriman atau stok.
-            |--------------------------------------------------------------------------
-            --}}
+            {{-- OUTSTANDING DELIVERY ORDER --}}
 
-            @if(auth()->user()->canAccess('inventory.manage'))
+            @if($canManageInventory)
 
                 <a
                     href="{{ route('outstanding-dos.index') }}"
-                    class="nav-item {{ request()->routeIs('outstanding-dos.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('outstanding-dos.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9637;</span>
@@ -524,11 +670,15 @@
 
             {{-- PENGATURAN --}}
 
-            @if(auth()->user()->canAccess('branding.manage'))
+            @if($user->canAccess('branding.manage'))
 
                 <a
                     href="{{ route('settings.edit') }}"
-                    class="nav-item {{ request()->routeIs('settings.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('settings.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9881;</span>
@@ -541,17 +691,19 @@
 
             {{-- ADMINISTRASI --}}
 
-            @if(auth()->user()->isSuperAdmin())
+            @if($user->isSuperAdmin())
 
                 <p class="nav-label nav-label-spaced">
-
                     Administrasi
-
                 </p>
 
                 <a
                     href="{{ route('users.index') }}"
-                    class="nav-item {{ request()->routeIs('users.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('users.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9679;</span>
@@ -562,7 +714,11 @@
 
                 <a
                     href="{{ route('roles.index') }}"
-                    class="nav-item {{ request()->routeIs('roles.*') ? 'active' : '' }}"
+                    class="nav-item {{
+                        request()->routeIs('roles.*')
+                            ? 'active'
+                            : ''
+                    }}"
                 >
 
                     <span class="nav-icon">&#9678;</span>
@@ -576,20 +732,16 @@
             {{-- ERP MODULES --}}
 
             @if(
-                auth()->user()->canAccess('purchasing.view')
-                ||
-                auth()->user()->canAccess('inventory.view')
-                ||
-                auth()->user()->canAccess('manufacturing.view')
+                $user->canAccess('purchasing.view')
+                || $user->canAccess('inventory.view')
+                || $user->canAccess('manufacturing.view')
             )
 
                 <p class="nav-label nav-label-spaced">
-
                     ERP Modules
-
                 </p>
 
-                @if(auth()->user()->canAccess('purchasing.view'))
+                @if($user->canAccess('purchasing.view'))
 
                     <span class="nav-item nav-disabled">
 
@@ -603,7 +755,7 @@
 
                 @endif
 
-                @if(auth()->user()->canAccess('inventory.view'))
+                @if($user->canAccess('inventory.view'))
 
                     <span class="nav-item nav-disabled">
 
@@ -617,7 +769,7 @@
 
                 @endif
 
-                @if(auth()->user()->canAccess('manufacturing.view'))
+                @if($user->canAccess('manufacturing.view'))
 
                     <span class="nav-item nav-disabled">
 
@@ -641,17 +793,17 @@
 
             <span class="avatar">
 
-                {{ strtoupper(mb_substr(auth()->user()->name, 0, 1)) }}
+                {{ strtoupper(mb_substr($user->name, 0, 1)) }}
 
             </span>
 
             <a href="{{ route('profile.edit') }}">
 
-                <strong>{{ auth()->user()->name }}</strong>
+                <strong>{{ $user->name }}</strong>
 
                 <small>
 
-                    {{ auth()->user()->accessRole?->name ?: auth()->user()->role }}
+                    {{ $user->accessRole?->name ?: $user->role }}
 
                 </small>
 
@@ -702,7 +854,7 @@
 
             </div>
 
-            @if(auth()->user()->canAccess('labels.create'))
+            @if($user->canAccess('labels.create'))
 
                 <a
                     href="{{ route('labels.create') }}"
@@ -740,4 +892,5 @@
 </div>
 
 </body>
+
 </html>
