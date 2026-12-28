@@ -471,7 +471,7 @@
 
     .bio-paper .bio-red,
     .bio-paper .bio-document-table tbody td.bio-red {
-        color: #ee2424;
+        color: #000000;
     }
 
     /*
@@ -836,7 +836,7 @@
 
         .bio-paper .bio-red,
         .bio-paper .bio-document-table tbody td.bio-red {
-            color: #ee2424 !important;
+            color: #000000 !important;
         }
 
         /*

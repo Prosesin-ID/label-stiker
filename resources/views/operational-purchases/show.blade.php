@@ -407,7 +407,7 @@
 
     .pmb-paper .pmb-red,
     .pmb-paper .pmb-table tbody td.pmb-red {
-        color: #ee2424;
+        color: #000000;
     }
 
     /*
@@ -722,7 +722,7 @@
 
         .pmb-paper .pmb-red,
         .pmb-paper .pmb-table tbody td.pmb-red {
-            color: #ee2424 !important;
+            color: #000000 !important;
         }
 
         /*

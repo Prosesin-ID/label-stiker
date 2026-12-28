@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Master Gudang')
@@ -74,6 +73,10 @@
 
                                     @case('consignment_customer')
                                         Consignment Customer
+                                        @break
+
+                                    @case('consignment_branch')
+                                        Consignment Cabang
                                         @break
 
                                     @default
@@ -154,7 +157,7 @@
         <h3>Gudang baru</h3>
         <p>
             Tambahkan gudang normal, gudang consignment WAF,
-            atau gudang consignment pelanggan.
+            gudang consignment pelanggan, atau gudang consignment cabang.
         </p>
 
         <form
@@ -197,6 +200,10 @@
 
                 <option value="consignment_customer" @selected(old('warehouse_type') === 'consignment_customer')>
                     Gudang Consignment Customer
+                </option>
+
+                <option value="consignment_branch" @selected(old('warehouse_type') === 'consignment_branch')>
+                    Gudang Consignment Cabang
                 </option>
             </select>
 
@@ -284,7 +291,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function toggleCustomer() {
         const isCustomer = typeSelect.value === 'consignment_customer';
-
         customerField.style.display = isCustomer ? '' : 'none';
         customerSelect.required = isCustomer;
         customerSelect.disabled = !isCustomer;

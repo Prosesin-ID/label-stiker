@@ -1,4 +1,3 @@
-
 @extends('layouts.app')
 
 @section('title', 'Edit Gudang')
@@ -125,6 +124,13 @@
                     >
                         Gudang Consignment Customer
                     </option>
+
+                    <option
+                        value="consignment_branch"
+                        @selected($selectedWarehouseType === 'consignment_branch')
+                    >
+                        Gudang Consignment Cabang
+                    </option>
                 </select>
 
                 @if($hasStockHistory)
@@ -218,7 +224,6 @@
                 <label for="address">
                     Alamat
                 </label>
-
                 <input
                     id="address"
                     name="address"
@@ -229,7 +234,6 @@
 
             {{-- PENGATURAN STOK MINUS --}}
             <label class="active-switch">
-
                 <input
                     type="checkbox"
                     name="allow_negative_stock"
@@ -256,7 +260,6 @@
 
             {{-- STATUS GUDANG --}}
             <label class="active-switch">
-
                 <input
                     type="checkbox"
                     name="is_active"
@@ -307,9 +310,7 @@
     <aside class="panel edit-product-note">
 
         <span>&#9432;</span>
-
         <h3>Histori stok aman</h3>
-
         <p>
             Gudang yang sudah punya transaksi sebaiknya
             dinonaktifkan, bukan dihapus, supaya riwayat
@@ -369,7 +370,6 @@ document.addEventListener('DOMContentLoaded', function () {
     typeSelect.addEventListener('change', toggleCustomer);
 
     toggleCustomer();
-
 });
 </script>
 

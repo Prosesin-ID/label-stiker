@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -58,6 +58,24 @@ class User extends Authenticatable
 
     /*
     |--------------------------------------------------------------------------
+    | RELASI GUDANG CONSIGNMENT CABANG
+    |--------------------------------------------------------------------------
+    */
+
+    public function consignmentBranchWarehouses(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Warehouse::class,
+            'user_consignment_branch_warehouses',
+            'user_id',
+            'warehouse_id'
+        )
+            ->where('warehouses.warehouse_type', 'consignment_branch')
+            ->withTimestamps();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | SUPER ADMIN
     |--------------------------------------------------------------------------
     */
@@ -81,10 +99,37 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->accessRole
-            ?->permissions()
-            ->where('slug', $permission)
-            ->exists() ?? false;
+        $role = $this->accessRole;
+
+        if (!$role) {
+            return false;
+        }
+
+        $permissions = $role->permissions()
+            ->whereIn('slug', [
+                $permission,
+                'consignment_branch.manage',
+            ])
+            ->pluck('slug');
+
+        /*
+        |--------------------------------------------------------------------------
+        | PEMBATASAN OPERATOR CONSIGNMENT CABANG
+        |--------------------------------------------------------------------------
+        |
+        | User yang memiliki permission Consignment Cabang
+        | hanya dapat mengakses modul Consignment Cabang.
+        |
+        | Super Admin tidak terkena pembatasan ini.
+        |
+        |--------------------------------------------------------------------------
+        */
+
+        if ($permissions->contains('consignment_branch.manage')) {
+            return $permission === 'consignment_branch.manage';
+        }
+
+        return $permissions->contains($permission);
     }
 
     /*
@@ -98,6 +143,29 @@ class User extends Authenticatable
         if ($this->portal === 'pos') {
             return '/pos';
         }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HALAMAN TUJUAN CONSIGNMENT CABANG
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            !$this->isSuperAdmin()
+            && $this->canAccess('consignment_branch.manage')
+        ) {
+            return route(
+                'consignment-branch.index',
+                [],
+                false
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | HALAMAN TUJUAN NORMAL
+        |--------------------------------------------------------------------------
+        */
 
         foreach ([
             'dashboard.view' => '/dashboard',

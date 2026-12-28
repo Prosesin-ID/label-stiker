@@ -425,7 +425,7 @@
     }
 
     .mst-meta-location {
-        color: #ee2424;
+        color: #000000;
         font-weight: 500;
         text-transform: uppercase;
     }
@@ -453,7 +453,7 @@
         display: block;
         font-size: 10pt;
         font-weight: 700;
-        color: #ee2424;
+        color: #000000;
     }
 
     .mst-recipient-address {
@@ -462,7 +462,7 @@
         font-size: 9pt;
         font-weight: 400;
         line-height: 1.45;
-        color: #ee2424;
+        color: #000000;
         white-space: pre-line;
         overflow-wrap: anywhere;
     }
@@ -503,7 +503,7 @@
     }
 
     .mst-document-table .mst-red {
-        color: #ee2424;
+        color: #000000;
     }
 
     .mst-document-table .mst-left {
@@ -780,7 +780,7 @@
         .mst-recipient-name,
         .mst-recipient-address,
         .mst-meta-location {
-            color: #ee2424 !important;
+            color: #000000 !important;
         }
 
         /*

@@ -321,14 +321,14 @@
 
     .do-page.do-waf .do-address-value {
         display: block;
-        color: #e32629;
+        color: #000000;
         font-weight: 700;
         overflow-wrap: break-word;
     }
 
     .do-page.do-waf .do-address-detail {
         margin-top: 0;
-        color: #e32629;
+        color: #000000;
         font-size: 9pt;
         line-height: 1.5;
         overflow-wrap: break-word;
@@ -383,7 +383,7 @@
     .do-page.do-waf .do-red,
     .do-page.do-waf .do-shipping td.do-red,
     .do-page.do-waf .do-items td.do-red {
-        color: #e32629;
+        color: #000000;
     }
 
     /*

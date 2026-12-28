@@ -188,6 +188,7 @@ class WarehouseController extends Controller
                     'normal',
                     'consignment_waf',
                     'consignment_customer',
+                    'consignment_branch',
                 ]),
             ],
             'customer_id' => [

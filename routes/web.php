@@ -305,6 +305,44 @@ Route::middleware([
 
     /*
     |--------------------------------------------------------------------------
+    | STOCK CONSIGNMENT CABANG
+    |--------------------------------------------------------------------------
+    */
+
+    Route::prefix('consignment-branch')
+        ->name('consignment-branch.')
+        ->middleware('permission:consignment_branch.manage')
+        ->group(function () {
+
+            Route::get(
+                '/',
+                [StockController::class, 'indexConsignmentBranch']
+            )->name('index');
+
+            Route::get(
+                '/stock-masuk',
+                [StockController::class, 'createConsignmentBranchIn']
+            )->name('stock.in.create');
+
+            Route::post(
+                '/stock-masuk',
+                [StockController::class, 'storeConsignmentBranchIn']
+            )->name('stock.in.store');
+
+            Route::get(
+                '/stock-keluar',
+                [StockController::class, 'createConsignmentBranchOut']
+            )->name('stock.out.create');
+
+            Route::post(
+                '/stock-keluar',
+                [StockController::class, 'storeConsignmentBranchOut']
+            )->name('stock.out.store');
+
+        });
+
+    /*
+    |--------------------------------------------------------------------------
     | MASTER PRODUCTS
     |--------------------------------------------------------------------------
     */
@@ -576,9 +614,9 @@ Route::middleware([
         ->group(function () {
 
             /*
-            |------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             | TAMPILKAN LAPORAN FORECAST
-            |------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             */
 
             Route::get(
@@ -587,9 +625,9 @@ Route::middleware([
             )->name('index');
 
             /*
-            |------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             | SIMPAN FORECAST AWAL
-            |------------------------------------------------------------------
+            |--------------------------------------------------------------------------
             */
 
             Route::post(
@@ -626,8 +664,10 @@ Route::middleware([
                 [OutstandingPartController::class, 'storeFulfillment']
             )->name('fulfillments.store');
 
-            Route::get('/{outstandingPart}', [OutstandingPartController::class, 'show'])
-                ->name('show');
+            Route::get(
+                '/{outstandingPart}',
+                [OutstandingPartController::class, 'show']
+            )->name('show');
 
         });
 
