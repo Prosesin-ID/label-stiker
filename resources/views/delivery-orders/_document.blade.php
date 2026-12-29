@@ -418,29 +418,35 @@
     |--------------------------------------------------------------------------
     */
 
-    .do-page.do-waf .do-items .no {
-        width: 7%;
-    }
+    .do-page.do-waf .do-items .no,
+.do-page.do-waf .do-items th:nth-child(1) {
+    width: 10%;
+}
 
-    .do-page.do-waf .do-items .item {
-        width: 39%;
-    }
+.do-page.do-waf .do-items .item,
+.do-page.do-waf .do-items th:nth-child(2) {
+    width: 39%;
+}
 
-    .do-page.do-waf .do-items .customer {
-        width: 18%;
-    }
+.do-page.do-waf .do-items .customer,
+.do-page.do-waf .do-items th:nth-child(3) {
+    width: 16%;
+}
 
-    .do-page.do-waf .do-items .waf {
-        width: 17%;
-    }
+.do-page.do-waf .do-items .waf,
+.do-page.do-waf .do-items th:nth-child(4) {
+    width: 16%;
+}
 
-    .do-page.do-waf .do-items .qty {
-        width: 9%;
-    }
+.do-page.do-waf .do-items .qty,
+.do-page.do-waf .do-items th:nth-child(5) {
+    width: 11%;
+}
 
-    .do-page.do-waf .do-items .unit {
-        width: 10%;
-    }
+.do-page.do-waf .do-items .unit,
+.do-page.do-waf .do-items th:nth-child(6) {
+    width: 8%;
+}
 
     /*
     |--------------------------------------------------------------------------
